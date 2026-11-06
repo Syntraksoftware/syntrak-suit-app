@@ -35,3 +35,19 @@
 .live-stage .foot { position: absolute; left: 16px; bottom: 12px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .live-side { display: grid; gap: 16px; align-content: start; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Connect */
+.conn-ws { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 330px; align-content: start; }
+.conn-side { display: grid; gap: 16px; align-content: start; }
+.suit { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--line-strong); cursor: pointer; margin-bottom: 8px; }
+.suit.picked { border-color: var(--ink); } .suit.on { border-color: var(--ink); background: var(--sel); }
+.sx { flex: 1; min-width: 0; } .sx b { display: block; font-size: 13.5px; }
+.sx span { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hint2 { color: var(--faint); font-size: 12px; margin-top: 4px; }
+.steps { display: grid; gap: 14px; }
+.stp { display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+.stp i { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 600; color: var(--faint); }
+.stp.done i { background: var(--ink); border-color: var(--ink); color: #fff; } .stp.now i { border-color: var(--ink); color: var(--ink); }
+.stp b { font-size: 13.5px; display: block; } .stp p { color: var(--muted); font-size: 12.5px; }
+.stp.todo b, .stp.todo p { color: var(--faint); }
+.need { background: var(--dev-bg); color: #8a4a0a; border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45; margin-top: 14px; }
+.need b { color: #6b3a07; }
