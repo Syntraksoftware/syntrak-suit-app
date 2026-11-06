@@ -110,9 +110,13 @@ button.danger { color: var(--bad); }
 .ll { display: grid; grid-template-columns: 64px 74px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .lt { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding-top: 2px; color: var(--muted); }
 /* src- prefix: plain names (suit, warn) collide with page classes like Connect's .suit */
-.lt.src-suit { color: var(--muted); } .lt.src-warn { color: var(--warn); } .lt.src-files { color: var(--est); }
+.lt.src-suit { color: var(--muted); } .lt.src-warn { color: var(--bad); } .lt.src-files { color: var(--est); }
 .lt.src-firmware { color: var(--ok); } .lt.src-debug { color: var(--research); }
 .lm { overflow-wrap: anywhere; }
+/* errors: red bar and tint so they can't be missed */
+.ll.err { background: color-mix(in srgb, var(--bad) 8%, transparent); box-shadow: inset 3px 0 0 var(--bad); padding-left: 8px; }
+.ll.err .lm { color: var(--bad); }
+.lm .rep { margin-left: 8px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: var(--sunken); color: var(--muted); }
 .ll .tm { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
 .set-ws { display: grid; grid-template-columns: minmax(0, 560px); gap: 16px; align-content: start; }

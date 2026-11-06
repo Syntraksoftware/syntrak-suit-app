@@ -56,6 +56,16 @@ describe('store', () => {
     expect(s.log[0]).toEqual({ source: 'suit', line: 'hi', at: 1793975000000 });
   });
 
+  it('the same line again right after is counted on one row, not repeated', () => {
+    let s = initial();
+    for (const at of [1, 2, 3]) s = reduce(s, { type: 'log', source: 'warn', line: 'Connection failed: timeout', _at: at });
+    s = reduce(s, { type: 'log', source: 'suit', line: 'Scanning for suits…', _at: 4 });
+    expect(s.log).toEqual([
+      { source: 'warn', line: 'Connection failed: timeout', at: 3, n: 3 },
+      { source: 'suit', line: 'Scanning for suits…', at: 4 },
+    ]);
+  });
+
   it('files, remark and downloads are kept by path / latest', () => {
     let s = reduce(initial(), { type: 'files', path: '/sdcard/Syntrak_records', items: [{ name: '20261106', type: 'dir' }] });
     s = reduce(s, { type: 'remark', path: '/a.bvh', text: 'hi' });

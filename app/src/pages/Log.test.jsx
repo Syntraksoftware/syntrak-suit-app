@@ -40,16 +40,30 @@ describe('Log', () => {
     expect(lines(container)).toEqual(['Char UUID: c0b0…2011']);
   });
 
+  it('errors stand out in red with ERROR, and a repeated line shows ×n', async () => {
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: [
+      { source: 'warn', line: "Couldn't connect: timeout", n: 5 },
+      { source: 'suit', line: 'Connected to the suit' },
+    ] }));
+    const [err, ok] = container.querySelectorAll('.ll');
+    expect(err.classList.contains('err')).toBe(true);
+    expect(err.querySelector('.lt').textContent).toBe('ERROR');
+    expect(err.querySelector('.rep').textContent).toBe('×5');
+    expect(ok.classList.contains('err')).toBe(false);
+    expect(ok.querySelector('.rep')).toBeNull();
+  });
+
   it('filters by source and searches', async () => {
     const { container } = render(<Log />);
     await act(async () => __setStore({ ...initial(), up: true, log: LOG }));
     expect(lines(container)).toHaveLength(4);
-    fireEvent.click(screen.getByRole('button', { name: 'Warnings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Errors' }));
     expect(lines(container)).toEqual([LOG[1].line]);
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     fireEvent.change(screen.getByPlaceholderText('Search the log'), { target: { value: 'payload' } });
     expect(lines(container)).toEqual([LOG[2].line]);
-    expect(screen.getByText('1 warning')).toBeTruthy();
+    expect(screen.getByText('1 error')).toBeTruthy();
   });
 
   it('each source tag gets its own colour class, never a page class', async () => {

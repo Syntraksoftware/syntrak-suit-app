@@ -69,3 +69,18 @@ def test_classify_moves_connection_detail_out_of_the_way():
     assert classify("Update conn params failed: 'BleakClientCoreBluetooth' object has no attribute 'update_connection_parameters'") == "debug"
     assert classify("Device connect success") == "suit"
     assert classify("[FileMgr] delete ok") == "files"
+
+
+def test_log_lines_read_as_plain_english(hub):
+    hub.add_device("57F7BFCA-3AE8", "Syntrak-A1")
+    say = lambda line: hub.log(line)["line"]
+    assert say("Start scanning Bluetooth devices start with syntrak...") == "Scanning for suits…"
+    assert say("0 Syntrak devices found") == "No suits found"
+    assert say("1 Syntrak devices found") == "Found 1 suit"
+    assert say("3 Syntrak devices found") == "Found 3 suits"
+    assert say("Start connecting to: 57F7BFCA-3AE8") == "Connecting to Syntrak-A1…"
+    assert say("Start connecting to: FFFF") == "Connecting to FFFF…"          # not in the scan list: the address
+    assert say("Device connect success") == "Connected to the suit"
+    assert say("[FW] boot ok") == "[FW] boot ok"                              # anything else stays as it was
+    m = hub.log("Connection failed: timeout")
+    assert m == {"type": "log", "source": "warn", "line": "Couldn't connect: timeout"}

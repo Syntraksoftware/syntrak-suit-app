@@ -29,6 +29,10 @@ export function reduce(s, m) {
       return { ...s, pose: { cur: m, prev: s.pose?.cur ?? m, tCur: t, tPrev: s.pose?.tCur ?? t }, history };
     }
     case 'log': {
+      const last = s.log[s.log.length - 1];
+      if (last && last.source === m.source && last.line === m.line) {   // same line again: count it on one row
+        return { ...s, log: [...s.log.slice(0, -1), { ...last, at: m._at, n: (last.n ?? 1) + 1 }] };
+      }
       const log = s.log.length >= LOG_MAX ? s.log.slice(s.log.length - LOG_MAX + 1) : s.log.slice();
       log.push({ source: m.source, line: m.line, at: m._at });
       return { ...s, log };

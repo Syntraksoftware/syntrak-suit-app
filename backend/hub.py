@@ -5,6 +5,7 @@ sensors 5 Hz snapshot: per-sensor online / rate / still / status / quaternion, a
 state   on change: scanning, found suits, connection, suit info, recording
 log     one per log line, with a source the Log tab filters on
 """
+import re
 import time
 
 from backend.ble.sensors import SensorData, SENSOR_ID_MIN, SENSOR_ID_MAX
@@ -27,6 +28,22 @@ def classify(line: str) -> str:
     if "fail" in low or "error" in low or "exception" in low:
         return "warn"
     return "suit"
+
+
+# the BLE layer's lines, said the way a person reads them (exact line -> text, or prefix -> text + the rest)
+PLAIN = {
+    "Start scanning Bluetooth devices start with syntrak...": "Scanning for suits…",
+    "BLE connected, discovering services...": "Bluetooth link up, reading the suit's channels…",
+    "subscribed Real notify channel": "Listening for angles and file replies",
+    "subscribed IMU notify channel": "Listening for sensor data",
+    "Device connect success": "Connected to the suit",
+    "Device disconnected!": "Disconnected",
+}
+PLAIN_PREFIX = {
+    "Connection failed: ": "Couldn't connect: ",
+    "subscribe Real notify failed: ": "Couldn't listen for angles: ",
+    "subscribe IMU notify failed: ": "Couldn't listen for sensor data: ",
+}
 
 
 class Hub:
@@ -113,4 +130,20 @@ class Hub:
                 "device": self._device, "recording": self._recording}
 
     def log(self, line: str) -> dict:
-        return {"type": "log", "source": classify(line), "line": line}
+        return {"type": "log", "source": classify(line), "line": self._plain(line)}   # classify the raw words
+
+    def _plain(self, line: str) -> str:
+        if line in PLAIN:
+            return PLAIN[line]
+        for old, new in PLAIN_PREFIX.items():
+            if line.startswith(old):
+                return new + line[len(old):]
+        m = re.fullmatch(r"(\d+) Syntrak devices found", line)
+        if m:
+            n = int(m[1])
+            return "No suits found" if n == 0 else f"Found {n} suit{'s' if n > 1 else ''}"
+        for pre, say in (("Start connecting to: ", "Connecting to {}…"), ("BLE disconnected unexpectedly: ", "Lost the Bluetooth link to {}")):
+            if line.startswith(pre):
+                addr = line[len(pre):]
+                return say.format(self._devices.get(addr, addr))
+        return line

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
 import { Fig, Seg, Row } from '../ui.jsx';
 
-const SOURCES = [['all', 'All'], ['suit', 'Suit'], ['files', 'Files'], ['firmware', 'Firmware'], ['warn', 'Warnings'], ['debug', 'Debug']];
+const SOURCES = [['all', 'All'], ['suit', 'Suit'], ['files', 'Files'], ['firmware', 'Firmware'], ['warn', 'Errors'], ['debug', 'Debug']];
 const clock = (at) => (at ? new Date(at).toLocaleTimeString('en-GB', { hour12: false }) : '');
 // All = what a person needs; debug detail (characteristic dump, reply sizes, per-frame lines) only under Debug
 const wanted = (source, l) => (source === 'all' ? l.source !== 'debug' : l.source === source);
@@ -36,7 +36,7 @@ export default function Log() {
       <div className="log-ws pad">
         <Fig no="SYSTEM LOG" ti="LAST 2000 LINES" foot={<span className="hint">{frozen ? 'Paused' : 'Newest at the bottom'}</span>}>
           <div className="logb">
-            {shown.map((l, i) => <div key={i} className="ll"><span className="tm">{clock(l.at)}</span><span className={`lt src-${l.source}`}>{l.source.toUpperCase()}</span><span className="lm">{l.line}</span></div>)}
+            {shown.map((l, i) => <div key={i} className={`ll${l.source === 'warn' ? ' err' : ''}`}><span className="tm">{clock(l.at)}</span><span className={`lt src-${l.source}`}>{l.source === 'warn' ? 'ERROR' : l.source.toUpperCase()}</span><span className="lm">{l.line}{l.n > 1 && <span className="rep">{`×${l.n}`}</span>}</span></div>)}
             {!shown.length && <p className="hint">Nothing here yet</p>}
           </div>
         </Fig>
@@ -50,7 +50,7 @@ export default function Log() {
           </Fig>
           <Fig no="THIS SESSION">
             <Row k="Lines">{all.length}</Row>
-            <Row k="Warnings" tone={all.some((l) => l.source === 'warn') ? 'warn' : undefined}>{plural(all.filter((l) => l.source === 'warn').length, 'warning')}</Row>
+            <Row k="Errors" tone={all.some((l) => l.source === 'warn') ? 'warn' : undefined}>{plural(all.filter((l) => l.source === 'warn').length, 'error')}</Row>
             <Row k="Firmware messages">{all.filter((l) => l.source === 'firmware').length}</Row>
           </Fig>
         </div>
