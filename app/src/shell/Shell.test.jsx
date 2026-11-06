@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import App from '../App.jsx';
+import { __setStore } from '../useSuit.js';
+import { initial } from '../store.js';
 
 describe('Shell', () => {
   beforeEach(() => { location.hash = '#/live'; });
@@ -21,5 +23,20 @@ describe('Shell', () => {
     await act(async () => { fireEvent.click(screen.getByText('Graphs')); });
     expect(location.hash).toBe('#/graphs');
     await waitFor(() => expect(container.querySelector('.top .crumb').textContent).toBe('Suit›Graphs'));  // hashchange is async
+  });
+});
+
+describe('topbar chip', () => {
+  const chip = (c) => c.querySelector('.top .chip').textContent;
+  it('says the backend is not running, then the suit state', async () => {
+    location.hash = '#/live';
+    const { container } = render(<App />);
+    await act(async () => __setStore({ ...initial(), up: false }));
+    expect(chip(container)).toBe('● Backend · not running');
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
+    expect(chip(container)).toBe('● Suit · not connected');
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: true } }));
+    expect(chip(container)).toBe('● Suit · connected');
+    expect(container.querySelector('.top .chip .dot-on')).not.toBeNull();
   });
 });

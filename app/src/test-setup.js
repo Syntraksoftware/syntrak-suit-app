@@ -5,3 +5,6 @@ HTMLCanvasElement.prototype.getContext = () => null;
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 afterEach(cleanup);
+
+// Tests never reach a real backend: the link dials a socket that never opens.
+globalThis.WebSocket = class { close() {} send() {} };

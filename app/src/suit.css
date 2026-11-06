@@ -13,3 +13,5 @@
 .seg2 button { border: 0; border-radius: 5px; padding: 4px 12px; font-size: 12px; background: none; color: var(--muted); }
 .seg2 button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(19, 24, 64, 0.08); }
 .rail .ri { white-space: nowrap; }
+.top .chip { background: var(--panel); cursor: pointer; }
+.top .chip .dot-on { color: var(--ok); }

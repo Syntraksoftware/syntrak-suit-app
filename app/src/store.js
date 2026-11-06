@@ -1,0 +1,44 @@
+// Everything the pages read, built by reduce() from backend messages (backend/hub.py, backend/files/service.py)
+// plus {type:'link', up}. Pure: tests drive it directly. _t on a message = receive time in seconds (link.js).
+export const LOG_MAX = 2000;
+export const HISTORY_S = 60;
+
+export const initial = () => ({
+  up: false, state: null, sensors: null, pose: null, log: [], history: {},
+  files: {}, remark: null, downloads: null,
+});
+
+const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {} });
+
+export function reduce(s, m) {
+  switch (m.type) {
+    case 'link':
+      return m.up ? { ...s, up: true } : { ...suitGone(s), up: false };
+    case 'state':
+      return m.connected ? { ...s, state: m } : { ...suitGone(s), state: m };
+    case 'sensors':
+      return { ...s, sensors: m };
+    case 'pose': {
+      const t = m._t ?? 0, history = { ...s.history };
+      for (const [sid, [y, x, z]] of Object.entries(m.angles ?? {})) {
+        const h = (history[sid] ?? []).filter(([tt]) => t - tt <= HISTORY_S);
+        h.push([t, y, x, z]);
+        history[sid] = h;
+      }
+      return { ...s, pose: { cur: m, prev: s.pose?.cur ?? m, tCur: t, tPrev: s.pose?.tCur ?? t }, history };
+    }
+    case 'log': {
+      const log = s.log.length >= LOG_MAX ? s.log.slice(s.log.length - LOG_MAX + 1) : s.log.slice();
+      log.push({ source: m.source, line: m.line });
+      return { ...s, log };
+    }
+    case 'files':
+      return { ...s, files: { ...s.files, [m.path]: m.items } };
+    case 'remark':
+      return { ...s, remark: { path: m.path, text: m.text } };
+    case 'downloads':
+      return { ...s, downloads: m };
+    default:
+      return s;
+  }
+}

@@ -1,0 +1,56 @@
+import { describe, it, expect } from 'vitest';
+import { reduce, initial, LOG_MAX, HISTORY_S } from './store.js';
+
+const pose = (t, frame, angles) => ({ type: 'pose', frame, bones: { Hips: [1, 0, 0, 0] }, angles, _t: t });
+
+describe('store', () => {
+  it('log caps at 2000, newest last', () => {
+    let s = initial();
+    for (let i = 0; i < LOG_MAX + 5; i++) s = reduce(s, { type: 'log', source: 'suit', line: `l${i}` });
+    expect(s.log.length).toBe(LOG_MAX);
+    expect(s.log.at(-1).line).toBe(`l${LOG_MAX + 4}`);
+  });
+
+  it('pose keeps the previous one with receive times', () => {
+    let s = reduce(initial(), pose(1.0, 10, { 1: [1, 2, 3] }));
+    s = reduce(s, pose(1.05, 11, { 1: [2, 2, 3] }));
+    expect(s.pose.cur.frame).toBe(11);
+    expect(s.pose.prev.frame).toBe(10);
+    expect(s.pose.tCur).toBe(1.05);
+    expect(s.pose.tPrev).toBe(1.0);
+  });
+
+  it(`history keeps ${HISTORY_S} s per sensor, raw values`, () => {
+    let s = initial();
+    s = reduce(s, pose(0, 1, { 10: [505.5, 0, 0] }));
+    s = reduce(s, pose(HISTORY_S + 1, 2, { 10: [1, 2, 3] }));
+    expect(s.history['10']).toEqual([[HISTORY_S + 1, 1, 2, 3]]);   // the old point fell out
+    s = reduce(s, pose(HISTORY_S + 2, 3, { 10: [505.5, 0, 0] }));
+    expect(s.history['10'].at(-1)).toEqual([HISTORY_S + 2, 505.5, 0, 0]);   // not wrapped here
+  });
+
+  it('a disconnect clears pose, sensors and history', () => {
+    let s = reduce(initial(), pose(1, 1, { 1: [0, 0, 0] }));
+    s = reduce(s, { type: 'sensors', link: {}, sensors: {} });
+    s = reduce(s, { type: 'state', connected: false, devices: [], scanning: false, device: null, recording: false });
+    expect(s.pose).toBeNull();
+    expect(s.sensors).toBeNull();
+    expect(s.history).toEqual({});
+  });
+
+  it('link down clears the pose and marks up false', () => {
+    let s = reduce(reduce(initial(), { type: 'link', up: true }), pose(1, 1, {}));
+    s = reduce(s, { type: 'link', up: false });
+    expect(s.up).toBe(false);
+    expect(s.pose).toBeNull();
+  });
+
+  it('files, remark and downloads are kept by path / latest', () => {
+    let s = reduce(initial(), { type: 'files', path: '/sdcard/Syntrak_records', items: [{ name: '20261106', type: 'dir' }] });
+    s = reduce(s, { type: 'remark', path: '/a.bvh', text: 'hi' });
+    s = reduce(s, { type: 'downloads', dir: '/x', tasks: [] });
+    expect(s.files['/sdcard/Syntrak_records'][0].name).toBe('20261106');
+    expect(s.remark).toEqual({ path: '/a.bvh', text: 'hi' });
+    expect(s.downloads.dir).toBe('/x');
+  });
+});
