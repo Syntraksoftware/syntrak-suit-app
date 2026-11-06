@@ -28,6 +28,13 @@ describe('Log', () => {
     expect(screen.getByText('1 warning')).toBeTruthy();
   });
 
+  it('each source tag gets its own colour class, never a page class', async () => {
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: LOG }));
+    const tags = [...container.querySelectorAll('.lt')].map((e) => e.className);
+    expect(tags).toEqual(['lt src-suit', 'lt src-warn', 'lt src-files', 'lt src-firmware']);
+  });
+
   it('the debug switch tells the backend', async () => {
     render(<Log />);
     await act(async () => __setStore({ ...initial(), up: true }));

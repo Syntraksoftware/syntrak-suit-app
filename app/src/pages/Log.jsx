@@ -32,7 +32,7 @@ export default function Log() {
       <div className="log-ws pad">
         <Fig no="SYSTEM LOG" ti="LAST 2000 LINES" foot={<span className="hint">{frozen ? 'Paused' : 'Newest at the bottom'}</span>}>
           <div className="logb">
-            {shown.map((l, i) => <div key={i} className="ll"><span className={`lt ${l.source}`}>{l.source.toUpperCase()}</span><span className="lm">{l.line}</span></div>)}
+            {shown.map((l, i) => <div key={i} className="ll"><span className={`lt src-${l.source}`}>{l.source.toUpperCase()}</span><span className="lm">{l.line}</span></div>)}
             {!shown.length && <p className="hint">Nothing here yet</p>}
           </div>
         </Fig>

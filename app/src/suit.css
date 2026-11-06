@@ -109,14 +109,16 @@ button.danger { color: var(--bad); }
 .logb { font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: auto; }
 .ll { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .lt { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding-top: 2px; color: var(--muted); }
-.lt.warn { color: var(--warn); } .lt.files { color: var(--est); } .lt.firmware { color: var(--ok); } .lt.debug { color: var(--research); }
+/* src- prefix: plain names (suit, warn) collide with page classes like Connect's .suit */
+.lt.src-suit { color: var(--muted); } .lt.src-warn { color: var(--warn); } .lt.src-files { color: var(--est); }
+.lt.src-firmware { color: var(--ok); } .lt.src-debug { color: var(--research); }
 .lm { overflow-wrap: anywhere; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
 .set-ws { display: grid; grid-template-columns: minmax(0, 560px); gap: 16px; align-content: start; }
 /* Switching tabs: kept pages are hidden, the one shown fades in (Telos's page-in) */
-.pagewrap { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: page-in 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.pagewrap { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: page-in 0.15s ease-out both; }
 .pagewrap[hidden] { display: none; }
 .pagewrap > .page { flex: 1; }
-@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }   /* opacity only: a transform re-composites the WebGL canvas */
 .rail .ri { transition: background 0.15s, color 0.15s; }
 @media (prefers-reduced-motion: reduce) { .pagewrap { animation: none; } .rail .ri { transition: none; } }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Shell from './shell/Shell.jsx';
 import { useRoute, go } from './shell/useRoute.js';
-import { useSuit } from './useSuit.js';
+import { useSuit, PageActive } from './useSuit.js';
 import Connect from './pages/Connect.jsx';
 import Live from './pages/Live.jsx';
 import Calibrate from './pages/Calibrate.jsx';
@@ -38,7 +38,7 @@ export default function App() {
         const Page = PAGES[k];
         return (
           <div key={k} className="pagewrap" hidden={k !== key}>
-            <Page params={params} active={k === key} />
+            <PageActive.Provider value={k === key}><Page params={params} active={k === key} /></PageActive.Provider>
           </div>
         );
       })}
