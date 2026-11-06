@@ -9,6 +9,7 @@ Python / PyQt6 / Bleak（BLE GATT 客户端）/ PyVista、Qt3D（3D 人偶可视
 ## 目录结构
 - `backend/`：只有它和套装通信。`ble/`（BLE、重组器、传感器解析、命令包）、`files/`（下载管理）、`pose/`（无窗口驱动 Leo 的姿态算法，输出真实左右）、`hub.py`（消息逻辑）、`server.py`（本机 WebSocket）。
 - `ui/`：PyQt 界面（从 `backend/` 导入）。
+- `app/`：新 App「Syntrak Suit」（Tauri 2 + React 19 + three.js，Telos 同款界面），连接 `backend/`。运行：`cd app && npm install && npm run app`。
 - `skeleton_qt3d_view.py`、`bvh_player.py`：Leo 的算法文件，原位不动。
 - 根目录的 `ble_manager.py`、`sensor_data_parser.py`、`download_manager.py`、`bleNotifyReassembler.py` 只剩一行转发到 `backend/`，旧的 import 照常可用。
 
@@ -29,6 +30,21 @@ Python / PyQt6 / Bleak（BLE GATT 客户端）/ PyVista、Qt3D（3D 人偶可视
 - 下载超时 3s；**每收到一个有效数据块重置超时定时器**，只有真正长时间无数据才触发超时重传
 
 ## 修改日志
+- 2026-11-06 **新 App：Syntrak Suit（`app/`，Tauri + React + three.js，Telos 同款界面）+ Python 后端（`backend/`）**
+  - 交接说明：`docs/handoff/2026-11-06-syntrak-suit-app.md`；设计：`docs/superpowers/specs/2026-11-06-syntrak-suit-app-design.md`
+  - 后端 `python -m backend`：BLE、协议、SD 卡命令、Leo 的姿态算法（无窗口驱动 `Qt3DSkeletonWidget`，算法文件未改）；`ws://127.0.0.1:8765` 推送 pose(20Hz)/sensors(5Hz)/state/log/files/downloads；只允许本机 App 来源连接
+  - 输出坐标约定：+y 上，人物面向 +z，解剖学左侧在 +x；骨骼名按解剖学左右（只做 L/R 改名，不做镜像）
+  - 8 个页面：Connect、Live（Telos 滑雪人实时跟随，正/侧/顶/自由/正+侧视角，滑雪人/骨架/两者，膝角·髋高·前倾）、Calibrate（仅指引，校准在手表上做）、Sensors（我们 13 个绑带在滑雪人上的位置与状态）、Graphs（按传感器/分组选，Y/X/Z，10/30/60 s）、SD card、Log、Settings
+  - Tauri App 启动时若后端未运行会自动 `exec .venv/bin/python -m backend`，关窗口时停止
+  - 切换页面不再重建 3D（已打开的页面保留、隐藏时暂停 3D），加淡入动画
+- 2026-11-06 **后端重构 + macOS 修复**
+  - 套装通信代码移入 `backend/`：`ble_manager.py`、`sensor_data_parser.py`、`download_manager.py`、`bleNotifyReassembler.py` 在原位置只剩一行转发，旧 import 照常可用；PyQt 界面移入 `ui/`
+  - macOS 文件列表无显示：命令写入改 `response=True`（命令特征只声明 write，CoreBluetooth 会静默丢弃无应答写）
+  - 重组器：单片包（角度/设备信息）不再打断正在组的多片包（文件列表偶发丢失）
+  - 观察模式：热路径调试 print 与 `angle_log.txt` 默认关闭，"Debug log" 勾选开启；System Log 限 2000 行（原来越跑越卡）
+  - 旧固件 166B 角度包不再带 `frame_cnt=0`（=未知，不是 0）；固件日志带 `[FW] ` 前缀
+  - 删除无引用代码：`skeleton_2d_view.py`、`skeleton_3d_view.py`、`imu_defs.py`、`test.py`、`test_qt3d*.py`
+  - 测试：`.venv/bin/python -m pytest -q`（33）、`cd app && npm test`（48）；PyQt 回归 `tools/ui_smoke.py`
 - 2026-10-22 **雪杖3D模型跟随前臂拧动 + 右手镜像对称**
   - 雪杖挂到 Hand 骨骼下，T-Pose 时水平指向后方（绕X轴90°旋转），前臂拧动时雪杖跟着画圈
   - 雪杖偏移：`(0, -0.08, -0.35)`，手柄顶端对准手掌
