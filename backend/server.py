@@ -1,7 +1,9 @@
 """Local WebSocket transport between the backend and the app: JSON text both ways.
 
 Out: whatever the Hub builds (state, pose, sensors, log), broadcast to every client.
-In:  {"cmd": "scan" | "connect" (address) | "disconnect" | "record" (on) | "sync_time" | "debug_log" (on)}.
+In:  {"cmd": "scan" | "connect" (address) | "disconnect" | "record" (on) | "sync_time" | "debug_log" (on)
+          | "list_dir" (path) | "select" (path) | "save_remark" (path, text) | "delete" (path, dir)
+          | "download" (path) | "set_download_dir" (path)}.
 A new client gets the current state first. A bad or unknown command is logged as a warning and
 ignored; the connection stays open.
 """
@@ -15,9 +17,19 @@ import log_util
 from backend.ble.commands import record_packet, sync_time_packet
 
 
+FILE_CMDS = {      # SD card commands: the Files service queues the packet itself
+    "list_dir": lambda f, m: f.list_dir(m["path"]),
+    "select": lambda f, m: f.select(m["path"]),
+    "save_remark": lambda f, m: f.save_remark(m["path"], str(m["text"])),
+    "delete": lambda f, m: f.delete(m["path"], bool(m["dir"])),
+    "download": lambda f, m: f.download(m["path"]),
+    "set_download_dir": lambda f, m: f.set_download_dir(m["path"]),
+}
+
+
 class Server:
-    def __init__(self, hub, suit):
-        self.hub, self.suit = hub, suit
+    def __init__(self, hub, suit, files=None):
+        self.hub, self.suit, self.files = hub, suit, files
         self.clients = set()
         self.port = None
         self._server = None
@@ -59,6 +71,9 @@ class Server:
                 job = self.suit.send_command(sync_time_packet(int(time.time()), -time.timezone), "Time Sync")
             elif cmd == "debug_log":
                 log_util.DEBUG_LOG = bool(msg["on"])
+                return
+            elif cmd in FILE_CMDS and self.files is not None:
+                FILE_CMDS[cmd](self.files, msg)
                 return
             else:
                 raise ValueError(cmd)

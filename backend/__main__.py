@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 import qasync  # noqa: E402
 
 from backend.ble.manager import BleManager  # noqa: E402
+from backend.files.service import Files  # noqa: E402
 from backend.hub import Hub  # noqa: E402
 from backend.pose.engine import PoseEngine  # noqa: E402
 from backend.server import Server  # noqa: E402
@@ -24,7 +25,7 @@ from backend.server import Server  # noqa: E402
 SENSORS_MS = 200        # sensors snapshot at 5 Hz
 
 
-def wire(ble, hub, server):
+def wire(ble, hub, server, files):
     """Suit events -> hub -> broadcast. State changes push a fresh state message."""
     def then_push(update):
         def slot(*args):
@@ -42,6 +43,11 @@ def wire(ble, hub, server):
     ble.sig_angle_data.connect(lambda d: server.broadcast(hub.on_angles(d)))
     ble.sig_imu_data.connect(hub.on_imu)
     ble.sig_log.connect(lambda line: server.broadcast(hub.log(line)))
+    ble.sig_file_resp.connect(lambda p: server.broadcast(files.on_list(p)))
+    ble.sig_file_remark.connect(lambda p: server.broadcast(files.on_remark(p)))
+    ble.sig_file_chunk.connect(files.on_chunk)
+    ble.sig_batch_end.connect(files.on_batch_end)
+    files.on_change = lambda: server.broadcast(files.downloads())
 
 
 def main():
@@ -54,8 +60,9 @@ def main():
     asyncio.set_event_loop(loop)
     ble = BleManager()
     hub = Hub(PoseEngine())
-    server = Server(hub, ble)
-    wire(ble, hub, server)
+    files = Files(send=lambda pkt: asyncio.ensure_future(ble.send_command(pkt, "FileOp")))
+    server = Server(hub, ble, files)
+    wire(ble, hub, server, files)
     timer = QTimer()
     timer.timeout.connect(lambda: ble.is_connected() and server.broadcast(hub.sensors(time.monotonic())))
     timer.start(SENSORS_MS)
