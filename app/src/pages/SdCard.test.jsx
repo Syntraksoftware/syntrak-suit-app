@@ -41,6 +41,21 @@ describe('SD card', () => {
     ask.mockRestore();
   });
 
+  it('Refresh re-reads the root and every open folder, and says so until the root answers', async () => {
+    const tree = { [ROOT]: [{ name: '20261106', type: 'dir' }], [`${ROOT}/20261106`]: [{ name: '1.bvh', type: 'file' }] };
+    await act(async () => __setStore(connected({ files: tree })));
+    render(<SdCard />);
+    fireEvent.click(screen.getByText('20261106'));               // open a folder
+    send.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: ROOT });
+    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: `${ROOT}/20261106` });
+    expect(screen.getByText('Refreshing…')).toBeTruthy();
+    await act(async () => __setStore(connected({ files: { ...tree, [ROOT]: [{ name: '20261106', type: 'dir' }, { name: '20261107', type: 'dir' }] } })));
+    expect(screen.queryByText('Refreshing…')).toBeNull();
+    expect(screen.getByText('20261107')).toBeTruthy();
+  });
+
   it('not connected: says so instead of a tree', async () => {
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
     render(<SdCard />);

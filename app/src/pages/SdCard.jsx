@@ -29,8 +29,21 @@ export default function SdCard() {
   const { state, files, remark, downloads } = useSuit((s) => s);
   const on = !!state?.connected;
   const [open, setOpen] = useState(new Set()), [sel, setSel] = useState(null), [note, setNote] = useState('');
+  const [refreshing, setRefreshing] = useState(null);      // the root listing we're waiting to see replaced
   useEffect(() => { if (on) send({ cmd: 'list_dir', path: ROOT }); }, [on]);
   useEffect(() => { if (remark && remark.path === sel?.path) setNote(remark.text); }, [remark, sel]);
+  useEffect(() => { if (refreshing && files[ROOT] !== refreshing) setRefreshing(null); }, [files, refreshing]);
+  useEffect(() => {                                        // a lost reply mustn't leave the button stuck
+    if (!refreshing) return undefined;
+    const t = setTimeout(() => setRefreshing(null), 5000);
+    return () => clearTimeout(t);
+  }, [refreshing]);
+
+  // Refresh: the root and every folder that's open, so a delete or a new recording shows everywhere
+  const refresh = () => {
+    setRefreshing(files[ROOT] ?? []);
+    for (const path of [ROOT, ...open]) send({ cmd: 'list_dir', path });
+  };
 
   const openDir = (path) => {
     const n = new Set(open);
@@ -47,8 +60,9 @@ export default function SdCard() {
     <div className="page">
       <div className="sub">
         <Tag>{ROOT}</Tag>
+        {refreshing && <Tag>Refreshing…</Tag>}
         <span className="grow" />
-        <button type="button" disabled={!on} onClick={() => send({ cmd: 'list_dir', path: ROOT })}>Refresh</button>
+        <button type="button" disabled={!on || !!refreshing} onClick={refresh}>Refresh</button>
         <button type="button" className="danger" disabled={!on || !sel} onClick={del}>Delete</button>
         <button type="button" className="primary" disabled={!on || !sel || sel.dir} onClick={() => send({ cmd: 'download', path: sel.path })}>Download</button>
       </div>
