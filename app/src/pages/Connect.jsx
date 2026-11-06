@@ -24,7 +24,8 @@ export default function Connect() {
   const { up, state, sensors } = useSuit((s) => s);
   const [picked, setPicked] = useState(null);
   const scanning = !!state?.scanning, connected = !!state?.connected, devices = state?.devices ?? [];
-  const dev = state?.device, target = picked ?? devices[0]?.address;
+  // only the suit you picked: never fall back to the first one found (that connected on its own)
+  const dev = state?.device, target = devices.some((d) => d.address === picked) ? picked : null;
   const steps = [
     [devices.length > 0 || connected, 'Found the suit', devices.length ? `${devices.length} Syntrak device${devices.length > 1 ? 's' : ''} in range.` : 'Scan to look for suits.'],
     [connected, 'Connected', 'Bluetooth link up.'],
@@ -45,7 +46,7 @@ export default function Connect() {
       </div>
       <div className="conn-ws pad">
         <Fig no="NEARBY SUITS" ti={`${devices.length} FOUND`}
-          foot={<><span className="hint">Double-click a suit to connect</span>
+          foot={<><span className="hint">{target || connected ? 'Double-click a suit to connect' : devices.length ? 'Pick a suit first' : 'Double-click a suit to connect'}</span>
             <button type="button" className="primary" style={{ marginLeft: 'auto' }} disabled={!target || connected}
               onClick={() => send({ cmd: 'connect', address: target })}>Connect</button></>}>
           {devices.map((d) => (

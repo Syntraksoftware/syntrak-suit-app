@@ -17,6 +17,21 @@ describe('Connect', () => {
     expect(send).toHaveBeenCalledWith({ cmd: 'connect', address: SUIT.address });
   });
 
+  it('Connect does nothing until you pick a suit', async () => {
+    render(<Connect />);
+    await act(async () => __setStore(st({ devices: [SUIT] })));
+    send.mockClear();
+    const btn = screen.getByRole('button', { name: 'Connect' });
+    expect(btn.disabled).toBe(true);                               // found a suit, but none picked yet
+    expect(screen.getByText('Pick a suit first')).toBeTruthy();
+    fireEvent.click(btn);
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(SUIT.name));                  // pick it
+    expect(screen.getByRole('button', { name: 'Connect' }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'connect', address: SUIT.address });
+  });
+
   it('while scanning the button says so and is disabled', async () => {
     render(<Connect />);
     await act(async () => __setStore(st({ scanning: true })));
