@@ -1,0 +1,280 @@
+/* Copied from Telos src/ui.css @ fd96a87; keep in sync by hand. */
+/* Shared look for the Syntrak pages (Training, Run, Analysis, Compare), in the
+   Syntrak brand (Brand Guidelines v01): one typeface, Inter Tight, bundled as
+   'Syntrak' so it works offline; Syntrak Blue ink on Bright White. Colour carries
+   meaning only in the data: blue carved/established, orange developing/skidded,
+   grey flat, red centre of mass. Chrome stays neutral. */
+@font-face { font-family: 'Syntrak'; font-style: normal; font-weight: 400; font-display: block; src: url(@fontsource/inter-tight/files/inter-tight-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Syntrak'; font-style: normal; font-weight: 500; font-display: block; src: url(@fontsource/inter-tight/files/inter-tight-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Syntrak'; font-style: normal; font-weight: 600; font-display: block; src: url(@fontsource/inter-tight/files/inter-tight-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Syntrak'; font-style: normal; font-weight: 700; font-display: block; src: url(@fontsource/inter-tight/files/inter-tight-latin-700-normal.woff2) format('woff2'); }
+
+:root {
+  --bg: #f7f6f7;           /* Bright White */
+  --panel: #ffffff;
+  --sunken: #f1f2f6;
+  --line: rgba(19, 24, 64, 0.08);
+  --line-strong: rgba(19, 24, 64, 0.16);
+  --text: #131840;         /* Syntrak Blue */
+  --muted: #5b6078;
+  --faint: #9a9eb0;
+  --ink: #131840;          /* primary buttons, selected states */
+  --research: #5969AC;     /* research mode, the brand value: the top line, the RESEARCH group, the active mode button */
+  --hover: #f1f2f6;
+
+  --est: #2673f2;  --dev: #fa8c1a;  --flat: #b3b8c2;  --com: #e11d48;
+  --hip: #c026d3;  /* hip facing (Replay's arrow and legend): fuchsia, so it never reads as research */
+  --ski: #f97316;  --cent: #16a34a;  /* Replay's ski-heading and centripetal arrows (scene3d.js SKI, CENT) */
+  --est-bg: #dde9fd;  --dev-bg: #feead6;  /* the washes behind an established / developing tag */
+  --ok: #15803d;  --warn: #b45309;  --bad: #b91c1c;  /* status: gates passed, warned, failed */
+  --sel: #f3f6fd;  /* a selected row */
+
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.05);
+  --font: "Syntrak", system-ui, -apple-system, sans-serif;
+}
+
+/* The app is one document now, so this only cross-fades the rare real navigation
+   (an old page URL redirecting in; WebKit in macOS 15.2+, Chromium). The face is
+   bundled and local, so `block` costs nothing and text never re-sets after load. */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; -webkit-font-smoothing: antialiased; }
+.num, td, output, .mono { font-variant-numeric: tabular-nums; } /* figures line up without a mono face */
+.hidden { display: none !important; }
+/* index.html's intro markup, before boot.jsx removes it, when the intro will not play */
+:root:not([data-page="intro"]) :is(body > .intro, body > .trail) { display: none; }
+
+/* Top bar: brand · breadcrumb · actions */
+.topbar {
+  height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 20px;
+  background: var(--panel); border-bottom: 1px solid var(--line); flex-shrink: 0;
+}
+.topbar .brand { font-weight: 700; letter-spacing: 0.08em; font-size: 0.8rem; color: var(--text); text-decoration: none; }
+.topbar .grow { flex: 1; }
+
+/* Buttons and segmented controls */
+button, select {
+  font: inherit; font-size: 0.82rem; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--text);
+}
+button:hover { background: var(--hover); }
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.primary:hover { background: #2c4286; } /* Blue Cobalt */
+button.ghost { border-color: transparent; background: transparent; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); position: relative; }
+
+/* Panels: a title row and a body */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.panel > header {
+  display: flex; align-items: center; gap: 8px; padding: 12px 16px 0;
+  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted);
+}
+.panel > header .grow { flex: 1; }
+.panel > .body { padding: 10px 16px 16px; }
+
+/* Provenance badges: how far to trust a number */
+.badge {
+  display: inline-block; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.05em;
+  padding: 1px 5px; border-radius: 4px; vertical-align: middle; cursor: help;
+}
+.badge.meas  { background: #dcfce7; color: #166534; }
+.badge.proxy { background: #fef3c7; color: #92400e; }
+.badge.model { background: #ede9fe; color: #5b21b6; }
+
+/* Key/value stat rows */
+.kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 0.84rem; }
+.kv > span { color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.kv > b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Tables */
+table.data { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+table.data th {
+  position: sticky; top: 0; background: var(--panel); z-index: 1; text-align: left;
+  font-size: 0.68rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; white-space: nowrap;
+}
+table.data td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.data tr.row { cursor: pointer; }
+table.data tr.row:hover, table.data tr.row.hot { background: var(--hover); }
+table.data tr.row.sel { background: #e0ecff; }
+
+/* The rail's Settings while an update is out (Rail.jsx). */
+.rdot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); margin-left: auto; flex: none; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+.empty-state { text-align: center; padding: 60px 20px; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.empty-state h2 { color: var(--text); font-size: 1.1rem; }
+
+#error-toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #ef4444; color: #fff; padding: 8px 16px; border-radius: 8px;
+  opacity: 0; transition: opacity 0.2s; z-index: 50; font-size: 0.85rem; pointer-events: none;
+}
+#error-toast.visible { opacity: 1; }
+
+/* Menus: native <details class="menu"> popovers, see menus.js */
+.menubar { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; z-index: 6; }
+.menu { position: relative; }
+.menu summary {
+  list-style: none; cursor: pointer; font-size: 0.8rem; padding: 6px 12px; border-radius: 8px; color: var(--text);
+  background: rgba(255,255,255,0.92); box-shadow: 0 2px 10px rgba(15,23,42,0.08); user-select: none; white-space: nowrap;
+}
+.menu summary::-webkit-details-marker { display: none; }
+.menu[open] summary { background: var(--ink); color: #fff; }
+.menu .pop {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 200px; z-index: 7;
+  background: var(--panel); border-radius: 10px; padding: 10px 12px; font-size: 0.8rem; color: var(--text);
+  box-shadow: 0 6px 24px rgba(15,23,42,0.14); display: flex; flex-direction: column; gap: 6px;
+}
+.menu .pop.wide { min-width: 300px; }
+.menu .pop label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.menu .pop .lbl { color: var(--muted); min-width: 82px; }
+.menu .pop output, .menu .pop .val { min-width: 34px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.menu .pop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+.menu .pop h5 { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.menu .pop .row { display: flex; align-items: center; gap: 6px; }
+.menu .pop .row > .grow { flex: 1; }
+.menu .hint { font-size: 0.68rem; color: var(--faint); line-height: 1.4; white-space: normal; }
+kbd { font: inherit; font-size: 0.68rem; color: var(--faint); }
+
+/* Athlete mode (mode.js): model internals and provenance badges stay out of sight;
+   estimated numbers carry a "≈". Research mode shows everything. */
+[data-mode="athlete"] .research-only,
+[data-mode="athlete"] .badge { display: none !important; }
+[data-mode="athlete"] .est::before { content: "≈ "; }
+[data-mode="research"] .athlete-only { display: none !important; }
+
+/* ── Fig cards (docs/mockups/journey.html) ───────────── */
+.fig { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.fig > .fh { display: flex; align-items: baseline; gap: 10px; padding: 14px 18px 0; }
+.fig > .fh .no { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+.fig > .fh .ti { margin-left: auto; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: right; }
+.fig > .fb { padding: 12px 18px; flex: 1; min-height: 0; }
+.fig > .ff { display: flex; align-items: baseline; gap: 12px; padding: 10px 18px 12px; border-top: 1px solid var(--line); font-size: 0.75rem; }
+.fig > .ff .hint { color: var(--faint); }
+.fig > .ff .read { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.cap { font-size: 0.75rem; color: var(--muted); line-height: 1.5; margin: 8px 4px 0; max-width: 70ch; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.good { background: #dcfce7; color: #15803d; } .pill.stuck { background: #fef3c7; color: #b45309; } .pill.new { background: #e0ecff; color: #1d4ed8; }
+.page-title { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.01em; }
+.page-sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+.sec { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 28px 0 10px; }
+
+/* ── The frame (components/AppShell.jsx): rail · topbar · place. Placement and sizes
+   from docs/mockups/syntrak-v2.html (Rail mode); colours and type are the brand's. */
+.app { position: fixed; inset: 0; display: grid; grid-template-columns: var(--rw) minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr);
+  --rw: var(--rail-w, 184px); background: var(--bg); font-family: var(--font); transition: grid-template-columns 0.22s cubic-bezier(.2, .7, .3, 1); }
+.app.rc { --rw: 0px; }
+/* The rail slides shut: its column narrows while it fades. Shut, its rows keep the open
+   width (less the padding), so they are clipped, not reflowed, on the way. */
+.rail { transition: opacity 0.18s; }
+.app.rc .rail > * { min-width: calc(var(--rail-w, 184px) - 16px); }
+/* The rail's width: a grip on its right edge (AppShell). While dragging, nothing slides. */
+.grip { position: fixed; left: calc(var(--rw) - 3px); top: 0; bottom: 0; width: 6px; z-index: 24; cursor: col-resize; touch-action: none; }
+.grip:hover, .grip:focus-visible, .app.drag .grip { background: linear-gradient(to right, transparent 2px, var(--line-strong) 2px, var(--line-strong) 4px, transparent 4px); outline: none; }
+.app.drag, .app.drag .edge { transition: none; }
+.app.drag { cursor: col-resize; user-select: none; }
+.app.rc .rail { opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0s 0.22s; }
+.app a { color: inherit; text-decoration: none; }
+.place { grid-column: 2; position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.place > .placeholder { padding: 28px 32px; } /* ponytail: until the placeholders' own round restyles them */
+/* Not on the opening places (the intro, Training): the user asked for it gone there for now. */
+[data-mode="research"]:not([data-page="intro"]):not([data-page="training"]) body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: 3px; background: var(--research); z-index: 30; }
+
+.rail { grid-row: 1 / -1; grid-column: 1; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px;
+  padding: 12px 8px 10px; overflow: hidden auto; min-width: 0; }
+.rail .rlogo { display: block; padding: 8px 10px 6px; flex: none; }
+.rail .rlogo img { height: 14px; display: block; } /* the brand's own lockup, never retyped */
+.rail .ri { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: none;
+  color: var(--muted); font: inherit; font-size: 12.5px; white-space: nowrap; width: 100%; flex: none; text-align: left; cursor: pointer; }
+.rail .ri > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rail .ri b { width: 18px; text-align: center; font-weight: 400; font-size: 14px; flex: none; }
+.rail .ri:hover { background: var(--sunken); color: var(--text); }
+.rail .ri.on { background: var(--ink); color: #fff; }
+.rail .ri.res { color: var(--research); } .rail .ri.res.on { background: var(--research); color: #fff; }
+.rail .ri.suit:not(.on) b { color: var(--faint); } /* no suit connected: no green */
+.rail .ri[aria-disabled] { opacity: 0.4; cursor: default; }
+.rail .rrow { position: relative; flex: none; } .rail .rrow .ri { padding-right: 28px; }
+.rail .rx { position: absolute; right: 4px; top: 5px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none;
+  color: var(--faint); font-size: 15px; line-height: 1; transition: transform 0.15s; }
+.rail .rx:hover { background: var(--line); color: var(--text); } .rail .rx.open { transform: rotate(90deg); }
+.rail .ri.on + .rx { color: #fff; } .rail .ri.on + .rx:hover { background: rgba(255, 255, 255, 0.18); }
+.rail .rd { flex: none; margin: 2px 0 6px 19px; padding-left: 9px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }
+.rail .rs { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 4px 6px; border: 0; border-radius: 5px; background: none;
+  font-size: 11.5px; color: var(--muted); text-align: left; }
+.rail .rs:hover { background: var(--sunken); color: var(--text); } .rail .rs.on { color: var(--text); font-weight: 600; }
+.rail .rs > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail .rs .v { font-size: 10.5px; color: var(--faint); flex: none; font-variant-numeric: tabular-nums; }
+.rail .rnote { font-size: 10.5px; color: var(--faint); padding: 3px 6px; line-height: 1.4; }
+.rail .rh { font-size: 9.5px; letter-spacing: 0.09em; color: var(--faint); font-weight: 600; padding: 14px 10px 5px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; flex: none; }
+.rail .rh.res { color: var(--research); }
+.rail .rsp { flex: 1; }
+
+/* The rail's handle: a tab on its right edge (‹ hides), or on the window's left edge
+   while hidden (› shows). Always there, so closing never needs a scroll. */
+.edge { position: fixed; left: var(--rw); top: 50%; z-index: 25; transition: left 0.22s cubic-bezier(.2, .7, .3, 1), width 0.12s; width: 16px; height: 46px; padding: 0; transform: translateY(-50%);
+  background: var(--panel); border: 1px solid var(--line-strong); border-left: 0; border-radius: 0 9px 9px 0;
+  box-shadow: 0 2px 10px rgba(19, 24, 64, 0.08); color: var(--muted); font-size: 13px; }
+.edge:hover, .edge:focus-visible { background: var(--panel); color: var(--text); width: 20px; }
+
+.top { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 20px; padding: 0 22px; min-width: 0;
+  background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--text); }
+.top .logo img { height: 14px; display: block; }
+.top .crumb { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .crumb a { color: var(--muted); } .top .crumb a:hover { color: var(--text); text-decoration: underline; }
+.top .crumb a:last-child { color: var(--text); font-weight: 600; }
+.top .crumb b { font-weight: 600; }
+.top .crs { color: var(--faint); margin: 0 7px; }
+.top .grow { flex: 1; }
+.top .seg { flex: none; background: var(--sunken); border-radius: 7px; padding: 2px; }
+.top .seg button { border: 0; border-radius: 5px; margin: 0; padding: 4px 12px; font-size: 12px; background: none; color: var(--muted); white-space: nowrap; }
+.top .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(19, 24, 64, 0.08); }
+[data-mode="research"] .top .seg button.on { background: var(--research); color: #fff; }
+.top { position: relative; }
+.top .seg-note { position: absolute; top: calc(100% - 6px); right: 22px; z-index: 30; padding: 7px 12px; border-radius: 8px; background: var(--ink); color: #fff;
+  font-size: 12px; white-space: nowrap; box-shadow: 0 6px 20px rgba(19, 24, 64, .18); }
+.top .chip { flex: none; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.top .chip:hover { color: var(--text); }
+.top .chip .dot-off { color: var(--faint); }
+.top .av { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--sunken); font-size: 11px; font-weight: 600;
+  color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.top .av:hover { background: var(--hover); color: var(--text); }
+.top .av.on { background: var(--ink); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .app, .rail, .app.rc .rail, .edge, .rail .rx { transition: none; } }
+
+/* ── The import dialog (components/ImportDialog.jsx), shown on Training and on Import. */
+#import { margin: auto; border: none; border-radius: 14px; padding: 24px; width: min(460px, 92vw); box-shadow: 0 20px 60px rgba(19, 24, 64, .22); font-size: 13px; }
+#import::backdrop { background: rgba(19, 24, 64, .32); }
+#import h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; }
+/* The drop zone (here and on the Import place): dashed, quiet until a file is over it. */
+.drop { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1.5px dashed var(--line-strong); border-radius: 12px; padding: 22px;
+  text-align: center; cursor: pointer; margin-bottom: 18px; color: var(--muted); transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--est); background: var(--sel); }
+.drop.chosen { border-style: solid; }
+.drop .dz-t, .drop b { font-weight: 600; font-size: 14px; color: var(--text); }
+.drop b { word-break: break-all; }
+.drop b:empty { display: none; }
+.drop .dz-k { font-size: 12px; font-variant-numeric: tabular-nums; }
+#import .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; min-width: 0; }
+#import .field > span { color: var(--muted); font-size: 11.5px; }
+#import .field input[type=text], #import .field input[type=date], #import .field input[type=number] {
+  font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line-strong); width: 100%; background: var(--panel); color: var(--text);
+}
+#import .field input:focus { outline: none; border-color: var(--ink); }
+#import .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Simulator | Snow: the radios drawn as one switch */
+#import .radios { display: flex; background: var(--sunken); border-radius: 8px; padding: 2px; gap: 2px; }
+#import .radios label { flex: 1; text-align: center; padding: 5px 10px; border-radius: 6px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+#import .radios label:has(input:checked) { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(19, 24, 64, .1); }
+#import .radios label:has(input:focus-visible) { outline: 2px solid var(--est); }
+#import .radios input { position: absolute; opacity: 0; pointer-events: none; }
+#import .hint { font-size: 11.5px; color: var(--faint); margin: -8px 0 14px; line-height: 1.4; }
+#import .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+#import .actions button { padding: 7px 14px; border-radius: 8px; }

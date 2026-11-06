@@ -1,0 +1,29 @@
+{
+  "name": "syntrak-suit",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 1421 --strictPort",
+    "build": "vite build",
+    "test": "vitest run",
+    "app": "tauri dev",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource/inter-tight": "5.3.0",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-shell": "^2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "three": "0.169.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.2",
+    "@testing-library/react": "16.3.3",
+    "@vitejs/plugin-react": "5.2.0",
+    "jsdom": "26.1.0",
+    "vite": "^6.0.0",
+    "vitest": "5.0.5"
+  }
+}
