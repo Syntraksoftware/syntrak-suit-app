@@ -80,6 +80,8 @@ describe('SD card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume 11.bvh' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'resume_download', path: f11 });
     fireEvent.click(screen.getByText('Fri 6 Nov 2026'));
+    fireEvent.click(screen.getAllByText('1.bvh').find((e) => e.closest('.trow')));
+    expect(screen.getByRole('button', { name: 'Download' }).disabled).toBe(true);   // already downloading: a second would corrupt it
     const rows = [...container.querySelectorAll('.trow.file')].map((r) => r.textContent);
     expect(rows[0]).toMatch(/^1\.bvh.*29%/);
     expect(rows[1]).toMatch(/^11\.bvh.*failed/);

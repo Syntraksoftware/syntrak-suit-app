@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import Log from './Log.jsx';
 import Settings from './Settings.jsx';
 import { __setStore, send } from '../useSuit.js';
-import { initial } from '../store.js';
+import { initial, LOG_MAX } from '../store.js';
 
 vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
 
@@ -16,6 +16,17 @@ const LOG = [
 const lines = (c) => [...c.querySelectorAll('.ll .lm')].map((e) => e.textContent);
 
 describe('Log', () => {
+  it('Clear still works once the log is full (old lines roll off the front)', async () => {
+    const full = Array.from({ length: LOG_MAX }, (_, i) => ({ source: 'suit', line: `old ${i}` }));
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: full }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(lines(container)).toEqual([]);
+    const next = [...full.slice(1), { source: 'suit', line: 'new line' }];   // still 2000 long
+    await act(async () => __setStore({ ...initial(), up: true, log: next }));
+    expect(lines(container)).toEqual(['new line']);
+  });
+
   it('filters by source and searches', async () => {
     const { container } = render(<Log />);
     await act(async () => __setStore({ ...initial(), up: true, log: LOG }));

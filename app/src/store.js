@@ -13,7 +13,8 @@ const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {} });
 export function reduce(s, m) {
   switch (m.type) {
     case 'link':
-      return m.up ? { ...s, up: true } : { ...suitGone(s), up: false };
+      // backend gone = suit gone too: keep the last state for the device list, but not "connected"
+      return m.up ? { ...s, up: true } : { ...suitGone(s), up: false, state: s.state && { ...s.state, connected: false } };
     case 'state':
       return m.connected ? { ...s, state: m } : { ...suitGone(s), state: m };
     case 'sensors':

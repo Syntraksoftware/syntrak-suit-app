@@ -99,7 +99,7 @@ export default function SdCard() {
             <button type="button" className="danger" disabled={!on || !sel} onClick={() => setAsking(true)}>Delete</button>
           </>
         )}
-        <button type="button" className="primary" disabled={!on || !sel || sel.dir} onClick={() => send({ cmd: 'download', path: sel.path })}>Download</button>
+        <button type="button" className="primary" disabled={!on || !sel || sel.dir || ['downloading', 'pending'].includes(taskFor(tasks, sel.path)?.status)} onClick={() => send({ cmd: 'download', path: sel.path })}>Download</button>
       </div>
       <div className="sd-ws pad">
         <Fig no="ON THE SUIT" ti={on && files[ROOT] ? `${files[ROOT].length} FOLDERS` : ''}>

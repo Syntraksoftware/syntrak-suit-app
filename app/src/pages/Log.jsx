@@ -10,8 +10,9 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export default function Log() {
   const log = useSuit((s) => s.log);
   const [source, setSource] = useState('all'), [q, setQ] = useState('');
-  const [frozen, setFrozen] = useState(null), [from, setFrom] = useState(0), [debug, setDebug] = useState(false);
-  const all = (frozen ?? log).slice(from);
+  const [frozen, setFrozen] = useState(null), [cut, setCut] = useState(null), [debug, setDebug] = useState(false);
+  // Clear remembers the last line, not a count: once the log is full, old lines roll off the front
+  const src = frozen ?? log, all = src.slice(src.indexOf(cut) + 1);
   const shown = all.filter((l) => (source === 'all' || l.source === source) && (!q || l.line.toLowerCase().includes(q.toLowerCase())));
   const exportTxt = () => {
     const a = document.createElement('a');
@@ -26,7 +27,7 @@ export default function Log() {
         <input className="search" placeholder="Search the log" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="grow" />
         <button type="button" onClick={() => setFrozen(frozen ? null : log)}>{frozen ? 'Follow' : 'Pause'}</button>
-        <button type="button" onClick={() => setFrom(log.length)}>Clear</button>
+        <button type="button" onClick={() => setCut(log[log.length - 1] ?? null)}>Clear</button>
         <button type="button" onClick={exportTxt}>Export .txt</button>
       </div>
       <div className="log-ws pad">

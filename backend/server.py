@@ -79,7 +79,12 @@ class Server:
                 log_util.DEBUG_LOG = bool(msg["on"])
                 return
             elif cmd in FILE_CMDS and self.files is not None:
-                FILE_CMDS[cmd](self.files, msg)
+                try:
+                    FILE_CMDS[cmd](self.files, msg)
+                except (ValueError, KeyError, TypeError):
+                    raise
+                except Exception as e:                  # e.g. a download folder we can't write to
+                    self.broadcast(self.hub.log(f"{cmd} failed: {e}"))
                 return
             else:
                 raise ValueError(cmd)

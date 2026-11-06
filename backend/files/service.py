@@ -42,10 +42,14 @@ class Files:
         old = self._task(path)
         if old is not None and old.status in (DownloadStatus.PAUSED, DownloadStatus.FAILED):
             return self.resume(path)
+        if old is not None and old.status in (DownloadStatus.DOWNLOADING, DownloadStatus.PENDING):
+            return                                    # already on its way: a second task would write the same file
         if self._mgr is None:
             self._mgr = DownloadManager(self.send)
-        os.makedirs(self.download_dir, exist_ok=True)
-        task = self._mgr.add_task(path, os.path.join(self.download_dir, os.path.basename(path)))
+        # every day folder has a 1.bvh: keep the day folder so two of them never share a file
+        folder = os.path.join(self.download_dir, os.path.basename(os.path.dirname(path)))
+        os.makedirs(folder, exist_ok=True)
+        task = self._mgr.add_task(path, os.path.join(folder, os.path.basename(path)))
         task.status_changed.connect(lambda *_: self.on_change())
         task.progress_changed.connect(lambda *_: self.on_change())
         if task.status == DownloadStatus.PAUSED:      # a .downloading file was already there: continue it

@@ -131,8 +131,14 @@ class DownloadTask(QObject):
         if self.status != DownloadStatus.DOWNLOADING:
             return False
 
+        # chunks carry no file name: after a pause, the old file's in-flight chunks can still arrive.
+        # Take the size only from a chunk at our own offset, and drop chunks of a different size.
         if self.total_size == 0:
+            if offset != self.received_size:
+                return False
             self.total_size = file_total
+        elif file_total != self.total_size:
+            return False
 
         # 只接受连续块（offset == received_size），跳过重复块
         if offset == self.received_size:

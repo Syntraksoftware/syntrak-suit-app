@@ -45,6 +45,12 @@ describe('store', () => {
     expect(s.pose).toBeNull();
   });
 
+  it('link down also drops the connection: the pages must not think a suit is there', () => {
+    let s = reduce(reduce(initial(), { type: 'link', up: true }), { type: 'state', connected: true, address: 'A' });
+    s = reduce(s, { type: 'link', up: false });
+    expect(s.state?.connected).toBeFalsy();
+  });
+
   it('files, remark and downloads are kept by path / latest', () => {
     let s = reduce(initial(), { type: 'files', path: '/sdcard/Syntrak_records', items: [{ name: '20261106', type: 'dir' }] });
     s = reduce(s, { type: 'remark', path: '/a.bvh', text: 'hi' });
