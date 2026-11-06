@@ -26,6 +26,27 @@ describe('Shell', () => {
   });
 });
 
+describe('switching tabs', () => {
+  it('keeps a visited page alive: the Live stage is not rebuilt when you come back', async () => {
+    location.hash = '#/live';
+    const { container } = render(<App />);
+    const stage = container.querySelector('.stage3d');
+    expect(stage.__stage).toBeTruthy();
+    await act(async () => { location.hash = '#/graphs'; dispatchEvent(new HashChangeEvent('hashchange')); });
+    expect(container.querySelector('.stage3d')).toBe(stage);                 // still mounted, just hidden
+    expect(stage.closest('.pagewrap').hidden).toBe(true);
+    await act(async () => { location.hash = '#/live'; dispatchEvent(new HashChangeEvent('hashchange')); });
+    expect(container.querySelector('.stage3d')).toBe(stage);
+    expect(stage.closest('.pagewrap').hidden).toBe(false);
+  });
+
+  it('a page not visited yet is not built', () => {
+    location.hash = '#/live';
+    const { container } = render(<App />);
+    expect(container.querySelectorAll('.pagewrap')).toHaveLength(1);
+  });
+});
+
 describe('topbar chip', () => {
   const chip = (c) => c.querySelector('.top .chip').textContent;
   it('says the backend is not running, then the suit state', async () => {

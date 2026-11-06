@@ -84,6 +84,7 @@ export function createStage(el, { getPose }) {
 
   function frame() {
     raf = requestAnimationFrame(frame);
+    if (!el.offsetParent) return;                // tab hidden: skip the work, keep the stage
     const pose = getPose();
     if (pose) {
       const now = performance.now() / 1000, span = pose.tCur - pose.tPrev;

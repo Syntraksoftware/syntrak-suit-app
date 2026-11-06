@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import Shell from './shell/Shell.jsx';
 import { useRoute, go } from './shell/useRoute.js';
 import { useSuit } from './useSuit.js';
@@ -24,12 +25,23 @@ function Chip() {
   );
 }
 
+// A page is built the first time it's opened and then kept: switching away only hides it, so coming
+// back doesn't rebuild the 3D stage or reload the skier (that was the lag). Hidden pages pause their 3D.
 export default function App() {
   const { key, params } = useRoute();
-  const Page = PAGES[key];
+  const [visited, setVisited] = useState(() => [key]);
+  useEffect(() => { setVisited((v) => (v.includes(key) ? v : [...v, key])); }, [key]);
+  const open = visited.includes(key) ? visited : [...visited, key];
   return (
     <Shell route={key} chip={<Chip />}>
-      <Page params={params} />
+      {open.map((k) => {
+        const Page = PAGES[k];
+        return (
+          <div key={k} className="pagewrap" hidden={k !== key}>
+            <Page params={params} active={k === key} />
+          </div>
+        );
+      })}
     </Shell>
   );
 }
