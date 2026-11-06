@@ -51,3 +51,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .stp.todo b, .stp.todo p { color: var(--faint); }
 .need { background: var(--dev-bg); color: #8a4a0a; border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45; margin-top: 14px; }
 .need b { color: #6b3a07; }
+/* Sensors */
+.sens-ws { display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
+.sens-side { display: grid; gap: 16px; align-content: start; }
+.suitcard .fb { padding: 0; position: relative; min-height: 0; }
+.suitfig { position: absolute; inset: 0; }
+.suitfig canvas { display: block; width: 100%; height: 100%; }
+.suitfig .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--faint); font-size: 12.5px; }
+.leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.leaders path { fill: none; stroke: rgba(19, 24, 64, 0.25); }
+.slab { position: absolute; width: 196px; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; transform: translateY(-50%); text-align: left; display: block; }
+.slab b { display: block; font-size: 12.5px; font-weight: 600; } .slab span { font-size: 11px; color: var(--muted); }
+.slab.stale span { color: var(--warn); } .slab.off b, .slab.off span { color: var(--faint); }
+.slab:hover { border-color: var(--ink); background: var(--panel); } .slab.sel { border-color: var(--est); box-shadow: 0 0 0 1px var(--est); }
+.legend { display: flex; gap: 16px; font-size: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.page > .pad { display: grid; }
