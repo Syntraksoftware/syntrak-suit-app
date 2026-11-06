@@ -5,6 +5,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { loadSkier } from './character.js';
 
 const HEIGHT = 1.75;      // metres, head to sole
+const VIEW_H = 2.05, VIEW_W = 1.95;   // the still camera shows at least this much (m)
 
 /** Turn bone `name` (in world space) so the direction to `child` lies along `dir`. Parents may be rotated. */
 export function aimBone(bones, name, child, dir) {
@@ -77,7 +78,7 @@ export function staticFigure(el, object, { yaw = 0, onDraw } = {}) {
     const w = el.clientWidth, h = el.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    const H = 2.05, W = (H * w) / h;
+    const H = Math.max(VIEW_H, (VIEW_W * h) / w), W = (H * w) / h;   // fit both: a T-pose is wider than tall
     Object.assign(camera, { left: -W / 2, right: W / 2, top: H / 2, bottom: -H / 2, near: 0.1, far: 20 });
     camera.updateProjectionMatrix();
     scene.updateMatrixWorld(true);
