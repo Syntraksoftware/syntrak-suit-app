@@ -15,3 +15,5 @@
 .rail .ri { white-space: nowrap; }
 .top .chip { background: var(--panel); cursor: pointer; }
 .top .chip .dot-on { color: var(--ok); }
+.stage3d { flex: 1; min-height: 0; position: relative; }
+.stage3d canvas { display: block; width: 100%; height: 100%; }

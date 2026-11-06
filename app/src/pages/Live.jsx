@@ -1,3 +1,5 @@
+import Stage from '../stage/Stage.jsx';
+
 export default function Live() {
-  return <div className="wip">Live</div>;
+  return <div style={{ flex: 1, display: 'flex', minHeight: 0 }}><Stage className="stage3d" /></div>;
 }
