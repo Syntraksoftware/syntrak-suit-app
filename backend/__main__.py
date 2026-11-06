@@ -25,13 +25,33 @@ from backend.server import Server  # noqa: E402
 SENSORS_MS = 200        # sensors snapshot at 5 Hz
 
 
+def guard(fn, what, report):
+    """A Qt slot that never raises: PyQt6 aborts the process on an exception in a slot, so one bad
+    packet through Leo's algorithm would take every client down. Report it as a log line instead."""
+    def slot(*args):
+        try:
+            fn(*args)
+        except Exception as e:  # noqa: BLE001  any failure must stay inside the slot
+            report(f"{what} failed: {type(e).__name__}: {e}")
+    return slot
+
+
 def wire(ble, hub, server, files):
-    """Suit events -> hub -> broadcast. State changes push a fresh state message."""
-    def then_push(update):
+    """Suit events -> hub -> broadcast. State changes push a fresh state message. Every slot is guarded."""
+    def report(line):
+        try:
+            server.broadcast(hub.log(line))
+        except Exception:  # noqa: BLE001  never let reporting itself raise into Qt
+            print(line, flush=True)
+
+    def g(fn, what):
+        return guard(fn, what, report)
+
+    def then_push(update, what="state"):
         def slot(*args):
             update(*args)
             server.broadcast(hub.state())
-        return slot
+        return g(slot, what)
 
     ble.sig_scan_start.connect(then_push(lambda: hub.set_scanning(True)))
     ble.sig_scan_finished.connect(then_push(lambda: hub.set_scanning(False)))
@@ -40,14 +60,15 @@ def wire(ble, hub, server, files):
     ble.sig_disconnected.connect(then_push(lambda: hub.set_connected(None)))
     ble.sig_device_info.connect(then_push(hub.set_device))
     ble.sig_recording_state.connect(then_push(hub.set_recording))
-    ble.sig_angle_data.connect(lambda d: server.broadcast(hub.on_angles(d)))
-    ble.sig_imu_data.connect(hub.on_imu)
-    ble.sig_log.connect(lambda line: server.broadcast(hub.log(line)))
-    ble.sig_file_resp.connect(lambda p: server.broadcast(files.on_list(p)))
-    ble.sig_file_remark.connect(lambda p: server.broadcast(files.on_remark(p)))
-    ble.sig_file_chunk.connect(files.on_chunk)
-    ble.sig_batch_end.connect(files.on_batch_end)
-    files.on_change = lambda: server.broadcast(files.downloads())
+    ble.sig_angle_data.connect(g(lambda d: server.broadcast(hub.on_angles(d)), "pose"))
+    ble.sig_imu_data.connect(g(hub.on_imu, "sensors"))
+    ble.sig_log.connect(g(report, "log"))
+    ble.sig_file_resp.connect(g(lambda p: server.broadcast(files.on_list(p)), "file list"))
+    ble.sig_file_remark.connect(g(lambda p: server.broadcast(files.on_remark(p)), "remark"))
+    ble.sig_file_chunk.connect(g(files.on_chunk, "download"))
+    ble.sig_batch_end.connect(g(files.on_batch_end, "download"))
+    files.on_change = g(lambda: server.broadcast(files.downloads()), "downloads")
+    return g
 
 
 def main():
@@ -62,9 +83,9 @@ def main():
     hub = Hub(PoseEngine())
     files = Files(send=lambda pkt: asyncio.ensure_future(ble.send_command(pkt, "FileOp")))
     server = Server(hub, ble, files)
-    wire(ble, hub, server, files)
+    g = wire(ble, hub, server, files)
     timer = QTimer()
-    timer.timeout.connect(lambda: ble.is_connected() and server.broadcast(hub.sensors(time.monotonic())))
+    timer.timeout.connect(g(lambda: ble.is_connected() and server.broadcast(hub.sensors(time.monotonic())), "sensors"))
     timer.start(SENSORS_MS)
 
     with loop:

@@ -205,11 +205,9 @@ class BleManager(QObject):
                         y, x, z = struct.unpack_from('<fff', payload, off)
                         joint_angles[sid] = [y, x, z]
                     # 采集帧号(固件60Hz g_bvh_frame_cnt)，随角度包透传，供渲染侧log对齐
-                    # 旧固件包(166B)无帧号，置0
+                    # 旧固件包(166B)无帧号：不放 frame_cnt 键(=未知，不是0)；3D视图本就判断键是否存在
                     if len(payload) >= 170:
                         joint_angles['frame_cnt'] = struct.unpack_from('<I', payload, 166)[0]
-                    else:
-                        joint_angles['frame_cnt'] = 0
                     # 调试：打印 S3/S5（每包一行，仅 Debug log 模式）
                     if log_util.DEBUG_LOG:
                         s3 = joint_angles.get(3, [0,0,0])

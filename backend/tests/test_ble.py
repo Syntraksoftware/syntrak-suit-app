@@ -25,3 +25,14 @@ def test_old_import_paths_still_work():
     from backend.files.download import DownloadManager
     assert ble_manager.BleManager is BleManager and download_manager.DownloadManager is DownloadManager
     assert sensor_data_parser.SensorDataParser.__module__ == "backend.ble.sensors"
+
+
+def test_old_firmware_packet_has_no_frame_cnt(qapp):
+    """166-byte angle payload (old firmware): no frame counter, so no frame_cnt key at all."""
+    from backend.ble.manager import BleManager
+    m, got = BleManager(), []
+    m.sig_angle_data.connect(got.append)
+    payload = bytes(166)
+    pkt = bytes([0x01]) + len(payload).to_bytes(2, "little") + payload
+    m._on_notify_real(None, bytes([0x03]) + len(pkt).to_bytes(2, "little") + (0).to_bytes(2, "little") + pkt)
+    assert got and "frame_cnt" not in got[0]

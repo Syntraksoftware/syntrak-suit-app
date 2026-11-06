@@ -16,6 +16,10 @@ from websockets.asyncio.server import broadcast, serve
 import log_util
 from backend.ble.commands import record_packet, sync_time_packet
 
+# Only our own pages may connect: no Origin (ws_tail and other local tools), the app in dev, the Tauri app.
+# Without this any web page open in a browser could stream the pose and send record/connect commands.
+ORIGINS = [None, "http://localhost:1421", "tauri://localhost", "http://tauri.localhost"]
+
 
 FILE_CMDS = {      # SD card commands: the Files service queues the packet itself
     "list_dir": lambda f, m: f.list_dir(m["path"]),
@@ -36,7 +40,7 @@ class Server:
         self._tasks = set()
 
     async def start(self, host: str = "127.0.0.1", port: int = 8765):
-        self._server = await serve(self._handle, host, port)
+        self._server = await serve(self._handle, host, port, origins=ORIGINS)
         self.port = self._server.sockets[0].getsockname()[1]
 
     async def stop(self):

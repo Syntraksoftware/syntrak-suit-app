@@ -5,8 +5,10 @@ bone's rotation into a Qt3D transform. We build the widget without showing it, s
 and call it once per angle packet, then read the rotations back. No copy of the math, so Leo's
 tuning reaches the backend as soon as he commits it.
 
-The widget swaps left and right sensors (a mirror picture, figure facing the viewer). The app shows
-true left/right, so unmirror() swaps the sides back and reflects across the sagittal plane.
+Output frame (the contract the app builds on): +y up, the figure faces +z, its anatomical left is +x.
+The widget already poses the figure anatomically (its update_angles routes the wearer's left sensors to
+the +x bones) but names bones by screen side: UpperArm_R sits at +x. unmirror() only renames, so the
+output is keyed by anatomical side with the geometry unchanged. No reflection: that would mirror it.
 Needs a QApplication (offscreen is fine) before PoseEngine() is created.
 """
 import skeleton_qt3d_view as sk
@@ -24,8 +26,8 @@ def _other_side(name: str) -> str:
 
 
 def unmirror(pose: dict[str, Quat]) -> dict[str, Quat]:
-    """Mirror image -> true left/right: L<->R bone names, and (w, x, y, z) -> (w, x, -y, -z)."""
-    return {_other_side(n): (w, x, -y, -z) for n, (w, x, y, z) in pose.items()}
+    """Screen-side bone names -> anatomical names (L<->R swap); rotations unchanged."""
+    return {_other_side(n): q for n, q in pose.items()}
 
 
 class PoseEngine:
