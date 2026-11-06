@@ -6,5 +6,14 @@ import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 afterEach(cleanup);
 
+// No WebGL in jsdom: the 3D stage is a do-nothing fake that records what it was told.
+import { vi } from 'vitest';
+vi.mock('./stage/stage.js', () => ({
+  createStage: (el) => {
+    const calls = (el.__stage = { view: null, show: null });
+    return { setView: (v) => { calls.view = v; }, setShow: (s) => { calls.show = s; }, dispose() {} };
+  },
+}));
+
 // Tests never reach a real backend: the link dials a socket that never opens.
 globalThis.WebSocket = class { close() {} send() {} };
