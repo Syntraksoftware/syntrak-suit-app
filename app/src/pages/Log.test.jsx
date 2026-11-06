@@ -1,0 +1,50 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import Log from './Log.jsx';
+import Settings from './Settings.jsx';
+import { __setStore, send } from '../useSuit.js';
+import { initial } from '../store.js';
+
+vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
+
+const LOG = [
+  { source: 'suit', line: 'Device connect success' },
+  { source: 'warn', line: "Update conn params failed: 'BleakClientCoreBluetooth' object has no attribute" },
+  { source: 'files', line: '[FileList Reply] payload len:702' },
+  { source: 'firmware', line: '[FW] boot ok' },
+];
+const lines = (c) => [...c.querySelectorAll('.ll .lm')].map((e) => e.textContent);
+
+describe('Log', () => {
+  it('filters by source and searches', async () => {
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: LOG }));
+    expect(lines(container)).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Warnings' }));
+    expect(lines(container)).toEqual([LOG[1].line]);
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.change(screen.getByPlaceholderText('Search the log'), { target: { value: 'payload' } });
+    expect(lines(container)).toEqual([LOG[2].line]);
+    expect(screen.getByText('1 warning')).toBeTruthy();
+  });
+
+  it('the debug switch tells the backend', async () => {
+    render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Write angle_log.txt/ }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'debug_log', on: true });
+  });
+});
+
+describe('Settings', () => {
+  it('angle display is stored for Graphs and Sensors; the download folder goes to the backend', async () => {
+    render(<Settings />);
+    await act(async () => __setStore({ ...initial(), up: true, downloads: { dir: '/Users/x/Desktop/bvhdownload', tasks: [] } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Raw (suit)' }));
+    expect(localStorage.getItem('suit.angles')).toBe('raw');
+    const field = screen.getByDisplayValue('/Users/x/Desktop/bvhdownload');
+    fireEvent.change(field, { target: { value: '~/Desktop/runs' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use this folder' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'set_download_dir', path: '~/Desktop/runs' });
+  });
+});
