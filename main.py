@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import QApplication
 import qasync
 
 # 还原最初原始文件名和类名，不要乱改名
-from ble_manager import BleManager
+from backend.ble.manager import BleManager
 from ui.main_window import MainWindow
 from ui.splash_screen import SplashScreen
 from ui import theme

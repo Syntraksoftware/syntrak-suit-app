@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QDialog, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor, QFont
 from PyQt6.QtCore import Qt, pyqtSignal, QSize, QPoint, QSettings, QTimer
 from typing import Optional
-from download_manager import DownloadManager, DownloadStatus, STATUS_TEXT
+from backend.files.download import DownloadManager, DownloadStatus, STATUS_TEXT
 
 # BLE命令ID（与ESP32端ble_bvh.h一致）
 CMD_LIST_DIR = 0x03

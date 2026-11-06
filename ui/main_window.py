@@ -11,7 +11,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap, QIcon, QColor
 
 from skeleton_qt3d_view import Qt3DSkeletonWidget, get_available_avatars, DEFAULT_AVATAR
-from sensor_data_parser import SensorDataParser
+from backend.ble.sensors import SensorDataParser
+from backend.ble.commands import record_packet, sync_time_packet
 from ui import theme
 from ui.widgets import label
 from ui.live_page import LivePage
@@ -396,12 +397,9 @@ class MainWindow(QWidget):
             return
         utc_ts = int(time.time())
         tz_offset_sec = -time.timezone      # 本地-UTC
-        pkt = bytearray([0x07])
-        pkt.extend((8).to_bytes(2, "little"))
-        pkt.extend(utc_ts.to_bytes(4, "little"))
-        pkt.extend(tz_offset_sec.to_bytes(4, "little", signed=True))
+        pkt = sync_time_packet(utc_ts, tz_offset_sec)
         self.append_log(f"Sync time: UTC_ts={utc_ts}, tz_offset_sec={tz_offset_sec}")
-        asyncio.get_running_loop().create_task(self.ble_mgr.send_command(bytes(pkt), "Time Sync"))
+        asyncio.get_running_loop().create_task(self.ble_mgr.send_command(pkt, "Time Sync"))
 
     def on_view_sensors_click(self):
         self.go("sensors")
@@ -425,10 +423,9 @@ class MainWindow(QWidget):
             return
         want_start = not self._is_recording
         self.on_recording_state_changed(want_start)
-        pkt = bytearray([0x01 if want_start else 0x02])
-        pkt.extend((0).to_bytes(2, "little"))
+        pkt = record_packet(want_start)
         self.append_log(f"Send BLE cmd: {'Start Record' if want_start else 'Stop Record'}")
-        asyncio.get_running_loop().create_task(self.ble_mgr.send_command(bytes(pkt), "ToggleRecord"))
+        asyncio.get_running_loop().create_task(self.ble_mgr.send_command(pkt, "ToggleRecord"))
 
     def on_recording_state_changed(self, is_rec: bool):
         self._is_recording = bool(is_rec)

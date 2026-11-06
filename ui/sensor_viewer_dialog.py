@@ -18,7 +18,7 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from sensor_data_parser import SensorDataParser, SENSOR_NAMES
+from backend.ble.sensors import SensorDataParser, SENSOR_NAMES
 
 
 # Sensor positions on human figure (relative coords 0-1, x=left->right, y=top->bottom)
