@@ -456,7 +456,7 @@ class BvhFileManagerDialog(QDialog):
                 default_name = f"{date_dir}_{fname}"
 
         # 从config.ini读取最近保存目录（与BVH播放打开目录共用）
-        config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'config.ini')
+        config_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.ini')
         cfg = configparser.ConfigParser()
         cfg.read(config_path, encoding='utf-8')
         last_dir = os.path.expanduser("~")

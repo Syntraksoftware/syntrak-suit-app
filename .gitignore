@@ -28,3 +28,6 @@ logs/
 build/
 dist/
 *.egg-info/
+
+# brainstorm mockups (local only)
+.superpowers/
