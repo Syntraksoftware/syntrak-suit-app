@@ -7,7 +7,7 @@ import json
 import os
 
 from backend.files.commands import list_dir_packet, select_packet, delete_packet, remark_packet, parse_chunk
-from backend.files.download import DownloadManager
+from backend.files.download import DownloadManager, DownloadStatus
 
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "bvhdownload")
 
@@ -38,13 +38,39 @@ class Files:
         self.download_dir = os.path.expanduser(path)
 
     def download(self, path: str) -> None:
+        """Start a download, or carry on one that stopped (paused, failed, or a half file left on disk)."""
+        old = self._task(path)
+        if old is not None and old.status in (DownloadStatus.PAUSED, DownloadStatus.FAILED):
+            return self.resume(path)
         if self._mgr is None:
             self._mgr = DownloadManager(self.send)
         os.makedirs(self.download_dir, exist_ok=True)
         task = self._mgr.add_task(path, os.path.join(self.download_dir, os.path.basename(path)))
         task.status_changed.connect(lambda *_: self.on_change())
         task.progress_changed.connect(lambda *_: self.on_change())
+        if task.status == DownloadStatus.PAUSED:      # a .downloading file was already there: continue it
+            self._mgr.resume_task(task)
         self.on_change()
+
+    def pause(self, path: str) -> None:
+        t = self._task(path)
+        if t is not None and t.status == DownloadStatus.DOWNLOADING:
+            t.pause()
+
+    def resume(self, path: str) -> None:
+        """Continue from the bytes already on disk (a failed task resumes the same way)."""
+        t = self._task(path)
+        if t is None:
+            return
+        if t.status == DownloadStatus.FAILED:
+            t.status = DownloadStatus.PAUSED
+            t._retry_count = 0                      # it gave up after 10 tries; give the resume a fresh 10
+        self._mgr.resume_task(t)
+        self.on_change()
+
+    def _task(self, path):
+        tasks = [t for t in (self._mgr.tasks if self._mgr else []) if t.remote_path == path]
+        return tasks[-1] if tasks else None
 
     # ---- suit replies
     def on_list(self, payload: bytes) -> dict:

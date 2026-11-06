@@ -28,6 +28,8 @@ FILE_CMDS = {      # SD card commands: the Files service queues the packet itsel
     "delete": lambda f, m: f.delete(m["path"], bool(m["dir"])),
     "download": lambda f, m: f.download(m["path"]),
     "set_download_dir": lambda f, m: f.set_download_dir(m["path"]),
+    "pause_download": lambda f, m: f.pause(m["path"]),
+    "resume_download": lambda f, m: f.resume(m["path"]),
 }
 
 

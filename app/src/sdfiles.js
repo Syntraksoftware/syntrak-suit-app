@@ -27,6 +27,7 @@ const pct = (t) => Math.round((100 * t.received) / t.total);
 export function taskText(t) {
   if (t.status === 'completed') return `Saved · ${fmtBytes(t.total)}`;
   if (t.status === 'failed') return t.received ? `Failed at ${pct(t)}%` : 'Failed · the suit sent nothing';
+  if (t.status === 'paused') return t.total ? `Paused · ${fmtBytes(t.received)} of ${fmtBytes(t.total)}` : 'Paused';
   if (!t.total) return 'Waiting for the suit…';
   return `${fmtBytes(t.received)} of ${fmtBytes(t.total)} · ${pct(t)}%`;
 }

@@ -78,3 +78,27 @@ def test_list_dir_command_sends_packet(hub, tmp_path):
             await server.stop()
     asyncio.run(main())
     assert sent == [list_dir_packet("/sdcard/Syntrak_records")]
+
+
+def test_pause_and_resume_continue_from_where_it_stopped(qapp, tmp_path):
+    sent = []
+    f = Files(send=sent.append, download_dir=str(tmp_path))
+    f.download("/sdcard/x/2.bvh")
+    f.on_chunk(chunk(10, 0, b"HIER"))
+    f.pause("/sdcard/x/2.bvh")
+    assert f.downloads()["tasks"][0]["status"] == "paused"
+    sent.clear()
+    f.resume("/sdcard/x/2.bvh")
+    assert f.downloads()["tasks"][0]["status"] == "downloading"
+    assert sent and sent[0][-4:] == (4).to_bytes(4, "little")    # asks for the rest, from byte 4
+    f.on_chunk(chunk(10, 4, b"ARCHY!"))
+    assert (tmp_path / "2.bvh").read_bytes() == b"HIERARCHY!"
+
+
+def test_download_again_resumes_a_half_file_instead_of_stalling(qapp, tmp_path):
+    (tmp_path / "3.bvh.downloading").write_bytes(b"HIER")      # left over from a failed try
+    sent = []
+    f = Files(send=sent.append, download_dir=str(tmp_path))
+    f.download("/sdcard/x/3.bvh")
+    assert f.downloads()["tasks"][-1]["status"] == "downloading"
+    assert sent and sent[0][-4:] == (4).to_bytes(4, "little")

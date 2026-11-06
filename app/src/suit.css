@@ -141,3 +141,9 @@ button.sm { font-size: 11.5px; padding: 3px 9px; }
 .prog.wait i { width: 30% !important; animation: dl-wait 1.2s ease-in-out infinite; background: var(--est); }
 @keyframes dl-wait { from { margin-left: -30%; } to { margin-left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .prog.wait i { animation: none; } .prog i { transition: none; } }
+/* SD card: numbers instead of a bar, in-page delete question */
+.dlh { align-items: center; } .dlw { flex: 1; min-width: 0; } .dlw b { margin-right: 6px; }
+.pct { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; min-width: 58px; color: var(--est); }
+.dl.completed .pct { color: var(--ok); } .dl.failed .pct, .dl.paused .pct { color: var(--warn); }
+.ask { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+button.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }

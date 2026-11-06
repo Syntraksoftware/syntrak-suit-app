@@ -29,16 +29,19 @@ describe('SD card', () => {
     expect(send).toHaveBeenCalledWith({ cmd: 'download', path: `${ROOT}/20261106/1.bvh` });
   });
 
-  it('delete asks before sending', async () => {
+  it('delete asks in the page (Tauri has no window.confirm) before sending', async () => {
     await act(async () => __setStore(connected({ files: { [ROOT]: [{ name: '20261106', type: 'dir' }] } })));
     render(<SdCard />);
     fireEvent.click(screen.getByText('20261106'));
-    const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ cmd: 'delete' }));
+    expect(screen.getByText('Delete 20261106 from the suit?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Delete 20261106 from the suit?')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete it' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'delete', path: `${ROOT}/20261106`, dir: true });
-    ask.mockRestore();
+    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: ROOT });     // and the list is re-read
   });
 
   it('Refresh re-reads the root and every open folder, and says so until the root answers', async () => {
@@ -53,10 +56,11 @@ describe('SD card', () => {
     expect(screen.getByText('Refreshing…')).toBeTruthy();
     await act(async () => __setStore(connected({ files: { ...tree, [ROOT]: [{ name: '20261106', type: 'dir' }, { name: '20261107', type: 'dir' }] } })));
     expect(screen.queryByText('Refreshing…')).toBeNull();
+    expect(screen.getByText(/^Updated \d\d:\d\d:\d\d$/)).toBeTruthy();
     expect(screen.getByText('20261107')).toBeTruthy();
   });
 
-  it('downloads show progress, a failed one can be retried, and the file row shows its state', async () => {
+  it('downloads show numbers, pause a running one, resume a failed or paused one; the file row shows its state', async () => {
     const f11 = `${ROOT}/20261106/11.bvh`, f1 = `${ROOT}/20261106/1.bvh`;
     await act(async () => __setStore(connected({
       files: { [ROOT]: [{ name: '20261106', type: 'dir' }], [`${ROOT}/20261106`]: [{ name: '11.bvh', type: 'file' }, { name: '1.bvh', type: 'file' }] },
@@ -66,13 +70,18 @@ describe('SD card', () => {
       ] },
     })));
     const { container } = render(<SdCard />);
-    expect(screen.getByText('Failed · the suit sent nothing')).toBeTruthy();
-    expect(screen.getByText('12.3 KB of 43.0 KB · 29%')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry 11.bvh' }));
-    expect(send).toHaveBeenCalledWith({ cmd: 'download', path: f11 });
-    fireEvent.click(screen.getByText('Fri 6 Nov 2026'));            // folder shown as its date
+    const card = (name) => [...container.querySelectorAll('.dl')].find((d) => d.querySelector('b').textContent === name);
+    expect(card('1.bvh').querySelector('.pct').textContent).toBe('29%');
+    expect(card('1.bvh').textContent).toMatch('12.3 KB of 43.0 KB');
+    expect(card('1.bvh').querySelector('.prog')).toBeNull();          // numbers, not a bar
+    expect(card('11.bvh').textContent).toMatch('Failed · the suit sent nothing');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause 1.bvh' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'pause_download', path: f1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Resume 11.bvh' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'resume_download', path: f11 });
+    fireEvent.click(screen.getByText('Fri 6 Nov 2026'));
     const rows = [...container.querySelectorAll('.trow.file')].map((r) => r.textContent);
-    expect(rows[0]).toMatch(/^1\.bvh.*29%/);                        // natural order, inline progress
+    expect(rows[0]).toMatch(/^1\.bvh.*29%/);
     expect(rows[1]).toMatch(/^11\.bvh.*failed/);
   });
 

@@ -46,9 +46,12 @@ export default function SdCard() {
   const on = !!state?.connected;
   const [open, setOpen] = useState(new Set()), [sel, setSel] = useState(null), [note, setNote] = useState('');
   const [refreshing, setRefreshing] = useState(null);      // the root listing we're waiting to see replaced
+  const [updated, setUpdated] = useState(null), [asking, setAsking] = useState(false);   // asking: confirm a delete
   useEffect(() => { if (on) send({ cmd: 'list_dir', path: ROOT }); }, [on]);
   useEffect(() => { if (remark && remark.path === sel?.path) setNote(remark.text); }, [remark, sel]);
-  useEffect(() => { if (refreshing && files[ROOT] !== refreshing) setRefreshing(null); }, [files, refreshing]);
+  useEffect(() => {
+    if (refreshing && files[ROOT] !== refreshing) { setRefreshing(null); setUpdated(new Date().toTimeString().slice(0, 8)); }
+  }, [files, refreshing]);
   useEffect(() => {                                        // a lost reply mustn't leave the button stuck
     if (!refreshing) return undefined;
     const t = setTimeout(() => setRefreshing(null), 5000);
@@ -68,8 +71,12 @@ export default function SdCard() {
     setSel({ path, dir: true });
   };
   const selectFile = (path) => { setSel({ path, dir: false }); setNote(''); send({ cmd: 'select', path }); };
+  // Tauri's window has no window.confirm (it answers "no" at once), so the question is asked in the page
   const del = () => {
-    if (sel && window.confirm(`Delete ${sel.path} from the suit? This can't be undone.`)) send({ cmd: 'delete', path: sel.path, dir: sel.dir });
+    send({ cmd: 'delete', path: sel.path, dir: sel.dir });
+    setAsking(false);
+    setSel(null);
+    refresh();                                              // show it gone
   };
   const tasks = downloads?.tasks ?? [];
   // one row per file, newest download first (a retry adds a new task for the same file)
@@ -78,10 +85,20 @@ export default function SdCard() {
     <div className="page">
       <div className="sub">
         <Tag>{ROOT}</Tag>
-        {refreshing && <Tag>Refreshing…</Tag>}
+        {refreshing ? <Tag>Refreshing…</Tag> : updated && <Tag>{`Updated ${updated}`}</Tag>}
         <span className="grow" />
-        <button type="button" disabled={!on || !!refreshing} onClick={refresh}>Refresh</button>
-        <button type="button" className="danger" disabled={!on || !sel} onClick={del}>Delete</button>
+        {asking && sel ? (
+          <span className="ask">
+            <b>{`Delete ${sel.path.split('/').pop()} from the suit?`}</b><span className="hint">This can't be undone.</span>
+            <button type="button" onClick={() => setAsking(false)}>Cancel</button>
+            <button type="button" className="primary danger-fill" onClick={del}>Delete it</button>
+          </span>
+        ) : (
+          <>
+            <button type="button" disabled={!on || !!refreshing} onClick={refresh}>Refresh</button>
+            <button type="button" className="danger" disabled={!on || !sel} onClick={() => setAsking(true)}>Delete</button>
+          </>
+        )}
         <button type="button" className="primary" disabled={!on || !sel || sel.dir} onClick={() => send({ cmd: 'download', path: sel.path })}>Download</button>
       </div>
       <div className="sd-ws pad">
@@ -104,18 +121,17 @@ export default function SdCard() {
             foot={downloads?.dir ? <span className="hint">{`Saved to ${downloads.dir}`}</span> : null}>
             {!shown.length ? <p className="hint">Nothing downloaded yet</p> : shown.map((t) => {
               const name = t.remote.split('/').pop();
+              const pct = t.status === 'completed' ? 100 : t.total ? Math.round((100 * t.received) / t.total) : null;
+              const act = t.status === 'downloading' ? ['Pause', 'pause_download'] : ['paused', 'failed'].includes(t.status) ? ['Resume', 'resume_download'] : null;
               return (
                 <div key={t.remote} className={`dl ${t.status}`}>
                   <div className="dlh">
-                    <b>{name}</b><span className="k">{t.remote.split('/').slice(-2, -1)[0]}</span>
-                    {t.status === 'failed' && (
-                      <button type="button" className="sm" aria-label={`Retry ${name}`} disabled={!on} onClick={() => send({ cmd: 'download', path: t.remote })}>Retry</button>
+                    <span className="pct">{pct == null ? '·' : `${pct}%`}</span>
+                    <div className="dlw"><b>{name}</b><span className="k">{t.remote.split('/').slice(-2, -1)[0]}</span><div className="dlt">{taskText(t)}</div></div>
+                    {act && (
+                      <button type="button" className="sm" aria-label={`${act[0]} ${name}`} disabled={!on} onClick={() => send({ cmd: act[1], path: t.remote })}>{act[0]}</button>
                     )}
                   </div>
-                  <div className={`prog${t.status === 'downloading' && !t.total ? ' wait' : ''}`}>
-                    <i style={{ width: `${t.status === 'completed' ? 100 : t.total ? (100 * t.received) / t.total : 0}%` }} />
-                  </div>
-                  <div className="dlt">{taskText(t)}</div>
                 </div>
               );
             })}
