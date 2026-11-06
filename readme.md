@@ -1,28 +1,27 @@
 # Syntrak View
-Syntrak 主控上位机程序
+Syntrak 套装上位机：Python 后端（BLE、协议、SD 卡、Leo 的姿态算法）+ 桌面 App「Syntrak Suit」（Telos 同款界面）
 
 ## 技术栈
-Python / PyQt6 / Bleak（BLE GATT 客户端）/ PyVista、Qt3D（3D 人偶可视化）
+- 后端：Python 3.13 / PyQt6 + Qt3D（只用来无窗口运行 Leo 的姿态算法）/ Bleak（BLE GATT 客户端）/ qasync / websockets
+- App：Tauri 2 / React 19 / Vite / three.js（Telos 的滑雪人与 `ui.css`）
 
-> Python 依赖已**精确锁定**在 `requirements.txt`（全部 `==` 固定到已验证版本，含 PyQt6/PyQt6-3D、bleak、qasync、numpy、pyqtgraph、PyOpenGL、matplotlib、numpy-stl），防止将来升级导致不兼容。新建环境 `pip install -r requirements.txt` 即可复现。
+> Python 依赖**精确锁定**在 `requirements.txt`（全部 `==`），开发依赖在 `requirements-dev.txt`。本机 venv 由 uv 建立：`uv pip install --python .venv/bin/python -r requirements-dev.txt`。
 
 ## 目录结构
-- `backend/`：只有它和套装通信。`ble/`（BLE、重组器、传感器解析、命令包）、`files/`（下载管理）、`pose/`（无窗口驱动 Leo 的姿态算法，输出真实左右）、`hub.py`（消息逻辑）、`server.py`（本机 WebSocket）。
-- `ui/`：PyQt 界面（从 `backend/` 导入）。
-- `app/`：新 App「Syntrak Suit」（Tauri 2 + React 19 + three.js，Telos 同款界面），连接 `backend/`。运行：`cd app && npm install && npm run app`。
-- `skeleton_qt3d_view.py`、`bvh_player.py`：Leo 的算法文件，原位不动。
-- 根目录的 `ble_manager.py`、`sensor_data_parser.py`、`download_manager.py`、`bleNotifyReassembler.py` 只剩一行转发到 `backend/`，旧的 import 照常可用。
+- `backend/`：只有它和套装通信。`ble/`（BLE、重组器、传感器解析、命令包）、`files/`（SD 卡与下载）、`pose/`（无窗口驱动 Leo 的姿态算法，输出真实左右）、`hub.py`（消息逻辑）、`server.py`（本机 WebSocket）。
+- `app/`：桌面 App「Syntrak Suit」（Tauri 2 + React 19 + three.js），连接 `backend/`。
+- `skeleton_qt3d_view.py`、`bvh_player.py`、`log_util.py`：Leo 的算法文件，原位不动；`models/skier_pro/` 是算法用的骨骼模型。
+- `tools/ws_tail.py`：不开 App 直接看后端推送；`docs/`：设计、计划、交接说明。
 
 ## 运行
-- PyQt 上位机：`.venv/bin/python main.py`
-- 新 App 的后端：`.venv/bin/python -m backend`（`ws://127.0.0.1:8765`）；观察：`.venv/bin/python tools/ws_tail.py --connect`
-- 测试：`.venv/bin/python -m pytest -q`；PyQt 回归：`.venv/bin/python tools/ui_smoke.py OUT_DIR`（会弹出窗口）
+- App：`cd app && npm install && npm run app`（会自动启动后端）
+- 只开后端：`.venv/bin/python -m backend`（`ws://127.0.0.1:8765`）；观察：`.venv/bin/python tools/ws_tail.py --connect`
+- 测试：`.venv/bin/python -m pytest -q`（后端）、`cd app && npm test`（App）
 
 ## 项目功能
-- BLE 连接：扫描、连接 ESP32-S3 主控、发现服务与特征
-- 文件操作：文件列表查询（JSON）、断点续传、BVH 文件下载/上传
-- 数据接收：传感器数据解析、实时 3D 人偶骨骼显示
-- 欢迎界面、系统信息展示
+- BLE：扫描、连接 ESP32-S3 主控、订阅角度与传感器通道、录制、对时
+- 实时：13 个传感器的角度经 Leo 的算法驱动 Telos 滑雪人；传感器状态、角度曲线、日志
+- SD 卡：目录浏览、备注、删除、下载（断点续传、暂停/继续）
 
 ## 下载协议要点（与固件配套）
 - `chr_real` 通道 UUID `c0b0a090-8070-6050-4030-2011ddddbbaa`
@@ -30,6 +29,7 @@ Python / PyQt6 / Bleak（BLE GATT 客户端）/ PyVista、Qt3D（3D 人偶可视
 - 下载超时 3s；**每收到一个有效数据块重置超时定时器**，只有真正长时间无数据才触发超时重传
 
 ## 修改日志
+- 2026-11-06 **清理仓库**：删除旧 PyQt 上位机（`main.py`、`ui/`、`pics/`）、旧路径转发文件、`bvh_viewer/`、`generate_*.py`、`img/`、`SyntrakLogo.png`、`config.ini`，`models/` 只留算法用的 `skier_pro`；专利说明移到 `docs/`；`requirements.txt` 去掉只给 PyQt 界面用的 pyqtgraph、matplotlib、PyOpenGL
 - 2026-11-06 **新 App：Syntrak Suit（`app/`，Tauri + React + three.js，Telos 同款界面）+ Python 后端（`backend/`）**
   - 交接说明：`docs/handoff/2026-11-06-syntrak-suit-app.md`；设计：`docs/superpowers/specs/2026-11-06-syntrak-suit-app-design.md`
   - 后端 `python -m backend`：BLE、协议、SD 卡命令、Leo 的姿态算法（无窗口驱动 `Qt3DSkeletonWidget`，算法文件未改）；`ws://127.0.0.1:8765` 推送 pose(20Hz)/sensors(5Hz)/state/log/files/downloads；只允许本机 App 来源连接
@@ -47,7 +47,7 @@ Python / PyQt6 / Bleak（BLE GATT 客户端）/ PyVista、Qt3D（3D 人偶可视
   - 观察模式：热路径调试 print 与 `angle_log.txt` 默认关闭，"Debug log" 勾选开启；System Log 限 2000 行（原来越跑越卡）
   - 旧固件 166B 角度包不再带 `frame_cnt=0`（=未知，不是 0）；固件日志带 `[FW] ` 前缀
   - 删除无引用代码：`skeleton_2d_view.py`、`skeleton_3d_view.py`、`imu_defs.py`、`test.py`、`test_qt3d*.py`
-  - 测试：`.venv/bin/python -m pytest -q`（33）、`cd app && npm test`（48）；PyQt 回归 `tools/ui_smoke.py`
+  - 测试：`.venv/bin/python -m pytest -q`、`cd app && npm test`
 - 2026-10-22 **雪杖3D模型跟随前臂拧动 + 右手镜像对称**
   - 雪杖挂到 Hand 骨骼下，T-Pose 时水平指向后方（绕X轴90°旋转），前臂拧动时雪杖跟着画圈
   - 雪杖偏移：`(0, -0.08, -0.35)`，手柄顶端对准手掌

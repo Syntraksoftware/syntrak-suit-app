@@ -21,8 +21,3 @@ def test_missing_fragment_drops_packet():
     r = BleNotifyReassembler()
     out = list(r.feed(frag(0x01, len(BIG), 0, BIG[:239]))) + list(r.feed(frag(0x02, len(BIG), 478, BIG[478:])))
     assert out == []
-
-
-def test_old_import_path_still_works():
-    import bleNotifyReassembler
-    assert bleNotifyReassembler.BleNotifyReassembler is BleNotifyReassembler

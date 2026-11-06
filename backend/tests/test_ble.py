@@ -19,14 +19,6 @@ def test_status_bits_from_the_suit():       # 0x11 / 0x13 are what the suit send
     assert s.is_running and s.is_stationary and not s.is_cal_valid and s.is_fresh
 
 
-def test_old_import_paths_still_work():
-    import ble_manager, sensor_data_parser, download_manager
-    from backend.ble.manager import BleManager
-    from backend.files.download import DownloadManager
-    assert ble_manager.BleManager is BleManager and download_manager.DownloadManager is DownloadManager
-    assert sensor_data_parser.SensorDataParser.__module__ == "backend.ble.sensors"
-
-
 def test_old_firmware_packet_has_no_frame_cnt(qapp):
     """166-byte angle payload (old firmware): no frame counter, so no frame_cnt key at all."""
     from backend.ble.manager import BleManager

@@ -4,7 +4,7 @@
 
 ## 一句话
 
-SyntrakView 的套装端被拆成 **Python 后端**（`backend/`，唯一和套装通信的代码，内含 Leo 的姿态算法）和 **新 App**（`app/`，Tauri + React + three.js，和 Telos 同一套界面与滑雪人）。PyQt 上位机（`main.py` + `ui/`）照常可用，行为不变。
+SyntrakView 的套装端被拆成 **Python 后端**（`backend/`，唯一和套装通信的代码，内含 Leo 的姿态算法）和 **新 App**（`app/`，Tauri + React + three.js，和 Telos 同一套界面与滑雪人）。旧 PyQt 上位机已从仓库删除（在 git 历史里），套装只通过后端 + App 使用。
 
 ## 怎么跑（Mac）
 
@@ -13,11 +13,10 @@ SyntrakView 的套装端被拆成 **Python 后端**（`backend/`，唯一和套�
 cd app && npm install && npm run app        # App 窗口（第一次编译 Rust 约 1 分钟）
 cd app && npm run dev                       # 只开网页版 http://localhost:1421（需要后端另外开）
 .venv/bin/python tools/ws_tail.py --connect # 不开 App，直接看后端在推什么
-.venv/bin/python main.py                    # 旧 PyQt 上位机
 ```
 
-测试：`.venv/bin/python -m pytest -q`（后端 33 个）、`cd app && npm test`（前端 48 个）、`.venv/bin/python tools/ui_smoke.py OUT_DIR`（PyQt 回归，会弹窗）。
-依赖：Python 包用 `uv pip install --python .venv/bin/python …`（这个 venv 是 uv 建的，没有 pip）。同一时间只能有一个程序连着套装（PyQt 或后端二选一）。
+测试：`.venv/bin/python -m pytest -q`（后端 33 个）、`cd app && npm test`（前端 48 个）。
+依赖：Python 包用 `uv pip install --python .venv/bin/python …`（这个 venv 是 uv 建的，没有 pip）。同一时间只能有一个程序连着套装。
 
 ## 结构
 
@@ -51,7 +50,6 @@ App → 后端命令：scan、connect{address}、disconnect、record{on}、sync_
 - SD 卡（经后端）：根目录 14 个文件夹，`20261106` 下 10 个文件，`1.bvh`（43993 B）1.5 秒下载完成。
 - App：连到后端，chip 显示正确；无套装时 Live 的滑雪人站姿、双板平行、脚在地面；Sensors 绑带位置；Calibrate 两个姿势图。
 - App 自动启动后端：Matthew 重开 App 后，正在运行的后端的父进程就是 App（`target/debug/app`）。
-- PyQt 上位机回归（`tools/ui_smoke.py`）通过。
 
 ## 还没验证（下一步要做）
 
@@ -77,7 +75,6 @@ App → 后端命令：scan、connect{address}、disconnect、record{on}、sync_
 
 ## 延后的小问题（不影响 demo）
 
-- PyQt 的 System Log 里固件行多了 `[FW] ` 前缀。
 - `record`/`debug_log` 用 `bool()` 转换，字符串 `"false"` 会被当成 true。
 - 浮点 NaN 会产生非法 JSON，App 会丢掉那一条消息。
 - 切换套装时，旧连接迟到的断开回调可能把新连接标成断开（`BleManager._on_ble_disconnected` 没比对 client）。
