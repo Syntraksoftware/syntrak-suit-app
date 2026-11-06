@@ -6,6 +6,17 @@ Python / PyQt6 / Bleak（BLE GATT 客户端）/ PyVista、Qt3D（3D 人偶可视
 
 > Python 依赖已**精确锁定**在 `requirements.txt`（全部 `==` 固定到已验证版本，含 PyQt6/PyQt6-3D、bleak、qasync、numpy、pyqtgraph、PyOpenGL、matplotlib、numpy-stl），防止将来升级导致不兼容。新建环境 `pip install -r requirements.txt` 即可复现。
 
+## 目录结构
+- `backend/`：只有它和套装通信。`ble/`（BLE、重组器、传感器解析、命令包）、`files/`（下载管理）、`pose/`（无窗口驱动 Leo 的姿态算法，输出真实左右）、`hub.py`（消息逻辑）、`server.py`（本机 WebSocket）。
+- `ui/`：PyQt 界面（从 `backend/` 导入）。
+- `skeleton_qt3d_view.py`、`bvh_player.py`：Leo 的算法文件，原位不动。
+- 根目录的 `ble_manager.py`、`sensor_data_parser.py`、`download_manager.py`、`bleNotifyReassembler.py` 只剩一行转发到 `backend/`，旧的 import 照常可用。
+
+## 运行
+- PyQt 上位机：`.venv/bin/python main.py`
+- 新 App 的后端：`.venv/bin/python -m backend`（`ws://127.0.0.1:8765`）；观察：`.venv/bin/python tools/ws_tail.py --connect`
+- 测试：`.venv/bin/python -m pytest -q`；PyQt 回归：`.venv/bin/python tools/ui_smoke.py OUT_DIR`（会弹出窗口）
+
 ## 项目功能
 - BLE 连接：扫描、连接 ESP32-S3 主控、发现服务与特征
 - 文件操作：文件列表查询（JSON）、断点续传、BVH 文件下载/上传

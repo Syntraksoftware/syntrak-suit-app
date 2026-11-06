@@ -12,3 +12,4 @@ PyOpenGL==3.1.10
 PyOpenGL-accelerate==3.1.10
 matplotlib==3.11.1
 numpy-stl==4.0.1
+websockets==17.4
