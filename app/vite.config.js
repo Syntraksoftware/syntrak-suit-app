@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react()],
   publicDir: '../public',
   clearScreen: false,
+  // where `python -m backend` runs from when the Tauri app starts it (backendProcess.js)
+  define: { __REPO_ROOT__: JSON.stringify(resolve(__dirname, '..')) },
   server: { port: 1421, strictPort: true },
   test: {
     environment: 'jsdom',
