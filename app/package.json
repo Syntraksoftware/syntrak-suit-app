@@ -8,6 +8,7 @@
     "build": "vite build",
     "test": "vitest run",
     "app": "tauri dev",
+    "fresh": "sh scripts/fresh.sh",
     "tauri": "tauri"
   },
   "dependencies": {

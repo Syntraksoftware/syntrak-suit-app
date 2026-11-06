@@ -15,6 +15,7 @@ Syntrak 套装上位机：Python 后端（BLE、协议、SD 卡、Leo 的姿态�
 
 ## 运行
 - App：`cd app && npm install && npm run app`（会自动启动后端）
+- 上次没关干净（报 `Port 1421 is already in use`）：`cd app && npm run fresh`，先停掉本仓库残留的 App、开发服务器（1421）和后端（8765），再重新启动
 - 只开后端：`.venv/bin/python -m backend`（`ws://127.0.0.1:8765`）；观察：`.venv/bin/python tools/ws_tail.py --connect`
 - 测试：`.venv/bin/python -m pytest -q`（后端）、`cd app && npm test`（App）
 
