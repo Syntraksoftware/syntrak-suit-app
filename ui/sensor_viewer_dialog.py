@@ -76,12 +76,12 @@ class HumanFigureWidget(QWidget):
     sensor_selected = pyqtSignal(int)  # emits sensor_id
 
     # Colors
-    COLOR_STATIONARY = QColor(46, 204, 113)   # green - online & stationary
-    COLOR_MOVING = QColor(231, 76, 60)         # red - online & moving
-    COLOR_OFFLINE = QColor(127, 140, 141)      # gray - offline
-    COLOR_SELECTED = QColor(241, 196, 15)       # yellow ring for selected
-    COLOR_BODY = QColor(52, 73, 94)             # dark blue-gray body outline
-    COLOR_BG = QColor(26, 26, 46)               # dark background
+    COLOR_STATIONARY = QColor(21, 128, 61)   # green - online & stationary
+    COLOR_MOVING = QColor(250, 140, 26)         # red - online & moving
+    COLOR_OFFLINE = QColor(179, 184, 194)      # gray - offline
+    COLOR_SELECTED = QColor(19, 24, 64)       # yellow ring for selected
+    COLOR_BODY = QColor(179, 184, 194)             # dark blue-gray body outline
+    COLOR_BG = QColor(255, 255, 255)               # dark background
 
     def __init__(self, parser: SensorDataParser, parent=None):
         super().__init__(parent)
@@ -131,8 +131,8 @@ class HumanFigureWidget(QWidget):
 
         # ===== Draw human figure (stylized front view) =====
         # Body color - slightly lighter for better visibility
-        body_color = QColor(80, 110, 150)
-        joint_color = QColor(120, 160, 200)
+        body_color = QColor(179, 184, 194)
+        joint_color = QColor(154, 158, 176)
 
         # Key body points (relative coords)
         head_c = QPointF(0.50 * w, 0.09 * h)
@@ -182,7 +182,7 @@ class HumanFigureWidget(QWidget):
         # Torso - filled trapezoid (shoulders to waist)
         torso_pen = QPen(body_color, 2)
         painter.setPen(torso_pen)
-        painter.setBrush(QBrush(QColor(60, 85, 120, 180)))
+        painter.setBrush(QBrush(QColor(225, 228, 236)))
         torso_points = [shoulder_l, shoulder_r, waist_r, waist_l]
         painter.drawPolygon(*[p.toPoint() for p in torso_points])
 
@@ -193,7 +193,7 @@ class HumanFigureWidget(QWidget):
         pelvis_bot_r = QPointF(0.64 * w, 0.50 * h)
         pelvis_pen = QPen(body_color, 2)
         painter.setPen(pelvis_pen)
-        painter.setBrush(QBrush(QColor(55, 78, 110, 200)))
+        painter.setBrush(QBrush(QColor(214, 218, 228)))
         pelvis_points = [pelvis_top_l, pelvis_top_r, pelvis_bot_r, pelvis_bot_l]
         painter.drawPolygon(*[p.toPoint() for p in pelvis_points])
 
@@ -205,7 +205,7 @@ class HumanFigureWidget(QWidget):
 
         # Head - filled circle with outline
         painter.setPen(QPen(body_color, 2))
-        painter.setBrush(QBrush(QColor(70, 100, 140, 200)))
+        painter.setBrush(QBrush(QColor(225, 228, 236)))
         painter.drawEllipse(head_c, head_r, head_r)
 
         # Joint circles (shoulders, elbows, wrists, hips, knees, ankles)
@@ -218,8 +218,8 @@ class HumanFigureWidget(QWidget):
 
         # Hands (small circles at wrists)
         hand_r = 7
-        painter.setPen(QPen(QColor(150, 180, 210), 1.5))
-        painter.setBrush(QBrush(QColor(150, 180, 210, 200)))
+        painter.setPen(QPen(QColor(179, 184, 194), 1.5))
+        painter.setBrush(QBrush(QColor(235, 237, 242)))
         painter.drawEllipse(wrist_l, hand_r, hand_r)
         painter.drawEllipse(wrist_r, hand_r, hand_r)
 
@@ -251,7 +251,7 @@ class HumanFigureWidget(QWidget):
 
             # Sensor ID text
             painter.setPen(QColor(255, 255, 255))
-            font = QFont("Arial", 8, QFont.Weight.Bold)
+            font = QFont("Inter Tight", 8, QFont.Weight.Bold)
             painter.setFont(font)
             text_rect = painter.boundingRect(0, 0, 30, 20, Qt.AlignmentFlag.AlignCenter, str(sid))
             text_rect.moveCenter(pos.toPoint())
@@ -259,8 +259,8 @@ class HumanFigureWidget(QWidget):
 
         # Legend
         legend_y = h - 60
-        painter.setPen(QColor(236, 240, 241))
-        legend_font = QFont("Arial", 8)
+        painter.setPen(QColor(91, 96, 120))
+        legend_font = QFont("Inter Tight", 8)
         painter.setFont(legend_font)
 
         items = [
@@ -273,7 +273,7 @@ class HumanFigureWidget(QWidget):
             painter.setBrush(QBrush(color))
             painter.setPen(QPen(QColor(255, 255, 255), 1))
             painter.drawEllipse(QPointF(15, ly), 6, 6)
-            painter.setPen(QColor(236, 240, 241))
+            painter.setPen(QColor(91, 96, 120))
             painter.drawText(28, ly + 4, label)
 
         painter.end()
@@ -282,9 +282,9 @@ class HumanFigureWidget(QWidget):
 class MplCanvas(FigureCanvasQTAgg):
     """matplotlib 3D canvas embedded in PyQt6"""
     def __init__(self, parent=None):
-        self.fig = Figure(figsize=(5, 4), dpi=100, facecolor='#1a1a2e')
+        self.fig = Figure(figsize=(5, 4), dpi=100, facecolor='#ffffff')
         self.ax = self.fig.add_subplot(111, projection='3d')
-        self.ax.set_facecolor('#1a1a2e')
+        self.ax.set_facecolor('#ffffff')
         super().__init__(self.fig)
         self.setParent(parent)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -312,17 +312,17 @@ class MplCanvas(FigureCanvasQTAgg):
         self.ax.set_xlim(-1.5, 1.5)
         self.ax.set_ylim(-1.5, 1.5)
         self.ax.set_zlim(-1.5, 1.5)
-        self.ax.set_xlabel('X', color='#ecf0f1', fontsize=9)
-        self.ax.set_ylabel('Y', color='#ecf0f1', fontsize=9)
-        self.ax.set_zlabel('Z', color='#ecf0f1', fontsize=9)
-        self.ax.tick_params(colors='#7f8c8d', labelsize=7)
+        self.ax.set_xlabel('X', color='#5b6078', fontsize=9)
+        self.ax.set_ylabel('Y', color='#5b6078', fontsize=9)
+        self.ax.set_zlabel('Z', color='#5b6078', fontsize=9)
+        self.ax.tick_params(colors='#9a9eb0', labelsize=7)
         self.ax.xaxis.pane.fill = False
         self.ax.yaxis.pane.fill = False
         self.ax.zaxis.pane.fill = False
-        self.ax.xaxis.pane.set_edgecolor('#34495e')
-        self.ax.yaxis.pane.set_edgecolor('#34495e')
-        self.ax.zaxis.pane.set_edgecolor('#34495e')
-        self.ax.grid(True, color='#34495e', alpha=0.3)
+        self.ax.xaxis.pane.set_edgecolor('#d6d8e0')
+        self.ax.yaxis.pane.set_edgecolor('#d6d8e0')
+        self.ax.zaxis.pane.set_edgecolor('#d6d8e0')
+        self.ax.grid(True, color='#d6d8e0', alpha=0.3)
 
     def update_pose(self, qw, qx, qy, qz):
         self.ax.clear()
@@ -332,7 +332,7 @@ class MplCanvas(FigureCanvasQTAgg):
         for face in self.cube_faces:
             rotated_face = [R @ v for v in face]
             rotated_faces.append(rotated_face)
-        poly = Poly3DCollection(rotated_faces, alpha=0.7, edgecolor='#ecf0f1', linewidth=0.5)
+        poly = Poly3DCollection(rotated_faces, alpha=0.7, edgecolor='#131840', linewidth=0.5)
         poly.set_facecolor(self.face_colors)
         self.ax.add_collection3d(poly)
         # Direction arrow (X axis)
@@ -360,7 +360,7 @@ class SensorViewerDialog(QDialog):
         self.current_sensor_id = 1
         self.setWindowTitle("Sensor Attitude Viewer")
         self.resize(950, 680)
-        self.setStyleSheet("QWidget { background-color: #1a1a2e; color: #ecf0f1; }")
+        
         self._init_ui()
         # Refresh timer (20Hz for matplotlib software rendering)
         self.refresh_timer = QTimer(self)
@@ -373,9 +373,9 @@ class SensorViewerDialog(QDialog):
         # ===== Left: Human figure with sensor nodes =====
         left_panel = QVBoxLayout()
         title_label = QLabel("Sensor Map")
-        title_label.setFont(QFont("Arial", 12, QFont.Weight.Bold))
+        title_label.setFont(QFont("Inter Tight", 12, QFont.Weight.Bold))
         title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title_label.setStyleSheet("color: #e94560;")
+        title_label.setStyleSheet("color: #131840;")
         left_panel.addWidget(title_label)
 
         self.human_figure = HumanFigureWidget(self.parser, self)
@@ -383,7 +383,7 @@ class SensorViewerDialog(QDialog):
         left_panel.addWidget(self.human_figure)
 
         self.online_label = QLabel("Online: 0/13")
-        self.online_label.setStyleSheet("color: #7f8c8d; font-size: 11px;")
+        self.online_label.setStyleSheet("color: #5b6078; font-size: 11px;")
         self.online_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         left_panel.addWidget(self.online_label)
 
@@ -396,9 +396,9 @@ class SensorViewerDialog(QDialog):
         right_panel = QVBoxLayout()
 
         self.title_label = QLabel()
-        self.title_label.setFont(QFont("Arial", 16, QFont.Weight.Bold))
+        self.title_label.setFont(QFont("Inter Tight", 16, QFont.Weight.Bold))
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.title_label.setStyleSheet("color: #e94560;")
+        self.title_label.setStyleSheet("color: #131840;")
         right_panel.addWidget(self.title_label)
 
         self.canvas = MplCanvas(self)
@@ -407,25 +407,25 @@ class SensorViewerDialog(QDialog):
         # Status group
         status_group = QGroupBox("Status")
         status_group.setStyleSheet("""
-            QGroupBox { color: #ecf0f1; border: 1px solid #0f3460; border-radius: 4px; margin-top: 8px; }
+            QGroupBox { color: #5b6078; border: 1px solid rgba(19,24,64,20); border-radius: 4px; margin-top: 8px; }
             QGroupBox::title { subcontrol-origin: margin; left: 8px; }
         """)
         status_layout = QHBoxLayout()
 
         self.stationary_label = QLabel("● Moving")
-        self.stationary_label.setStyleSheet("color: #e74c3c; font-size: 14px; font-weight: bold;")
+        self.stationary_label.setStyleSheet("color: #b45309; font-size: 14px; font-weight: bold;")
         status_layout.addWidget(self.stationary_label)
 
         self.cal_label = QLabel("Cal: Not Calibrated")
-        self.cal_label.setStyleSheet("color: #f39c12; font-size: 14px;")
+        self.cal_label.setStyleSheet("color: #b45309; font-size: 14px;")
         status_layout.addWidget(self.cal_label)
 
         self.fresh_label = QLabel("Data: --")
-        self.fresh_label.setStyleSheet("color: #7f8c8d; font-size: 14px;")
+        self.fresh_label.setStyleSheet("color: #5b6078; font-size: 14px;")
         status_layout.addWidget(self.fresh_label)
 
         self.quat_label = QLabel("q: --")
-        self.quat_label.setStyleSheet("color: #3498db; font-size: 12px; font-family: monospace;")
+        self.quat_label.setStyleSheet("color: #2673f2; font-size: 12px; font-family: monospace;")
         status_layout.addWidget(self.quat_label)
 
         status_layout.addStretch()
@@ -458,24 +458,24 @@ class SensorViewerDialog(QDialog):
         # Update status labels
         if sensor.is_stationary:
             self.stationary_label.setText("● Stationary")
-            self.stationary_label.setStyleSheet("color: #27ae60; font-size: 14px; font-weight: bold;")
+            self.stationary_label.setStyleSheet("color: #15803d; font-size: 14px; font-weight: bold;")
         else:
             self.stationary_label.setText("● Moving")
-            self.stationary_label.setStyleSheet("color: #e74c3c; font-size: 14px; font-weight: bold;")
+            self.stationary_label.setStyleSheet("color: #b45309; font-size: 14px; font-weight: bold;")
 
         if sensor.is_cal_valid:
             self.cal_label.setText("Cal: Calibrated")
-            self.cal_label.setStyleSheet("color: #27ae60; font-size: 14px;")
+            self.cal_label.setStyleSheet("color: #15803d; font-size: 14px;")
         else:
             self.cal_label.setText("Cal: Not Calibrated")
-            self.cal_label.setStyleSheet("color: #f39c12; font-size: 14px;")
+            self.cal_label.setStyleSheet("color: #b45309; font-size: 14px;")
 
         if sensor.is_fresh:
             self.fresh_label.setText("Data: Live")
-            self.fresh_label.setStyleSheet("color: #27ae60; font-size: 14px;")
+            self.fresh_label.setStyleSheet("color: #15803d; font-size: 14px;")
         else:
             self.fresh_label.setText("Data: Timeout")
-            self.fresh_label.setStyleSheet("color: #e74c3c; font-size: 14px;")
+            self.fresh_label.setStyleSheet("color: #b45309; font-size: 14px;")
 
         self.quat_label.setText(
             f"q: [{sensor.qw:+.3f}, {sensor.qx:+.3f}, {sensor.qy:+.3f}, {sensor.qz:+.3f}]"

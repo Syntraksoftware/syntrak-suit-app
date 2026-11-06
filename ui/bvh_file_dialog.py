@@ -27,53 +27,6 @@ class BvhFileManagerDialog(QDialog):
         self.setWindowTitle("BVH File Manager")
         self.resize(960, 680)
         self.setModal(False)
-        self.setStyleSheet("""
-            QDialog { background-color: #f5f7fa; }
-            QLabel { color: #2c3e50; font-size: 12px; }
-            QPushButton {
-                background-color: #3498db; color: white; border: none;
-                padding: 8px 16px; border-radius: 4px; font-size: 12px; font-weight: bold;
-            }
-            QPushButton:hover { background-color: #2980b9; }
-            QPushButton:pressed { background-color: #1a5276; }
-            QPushButton#btn_delete { background-color: #e74c3c; }
-            QPushButton#btn_delete:hover { background-color: #c0392b; }
-            QPushButton#btn_download { background-color: #27ae60; }
-            QPushButton#btn_download:hover { background-color: #1e8449; }
-            QTextEdit {
-                border: 1px solid #bdc3c7; border-radius: 4px; padding: 6px;
-                background-color: white; color: #2c3e50; font-size: 12px;
-            }
-            QTreeWidget {
-                border: 1px solid #bdc3c7; border-radius: 6px;
-                background-color: white; color: #2c3e50; font-size: 13px; padding: 4px;
-                outline: none;
-            }
-            QTreeWidget::item { padding: 6px; border-radius: 3px; color: #2c3e50; }
-            QTreeWidget::item:hover { background-color: #d6eaf8; color: #1a5276; }
-            QTreeWidget::item:selected { background-color: #1a5276; color: #ffffff; font-weight: bold; }
-            QScrollBar:vertical {
-                background: #ecf0f1; width: 12px; margin: 0; border-radius: 6px;
-            }
-            QScrollBar::handle:vertical {
-                background: #95a5a6; min-height: 30px; border-radius: 6px; margin: 2px;
-            }
-            QScrollBar::handle:vertical:hover { background: #7f8c8d; }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-            QScrollBar:horizontal {
-                background: #ecf0f1; height: 12px; margin: 0; border-radius: 6px;
-            }
-            QScrollBar::handle:horizontal {
-                background: #95a5a6; min-width: 30px; border-radius: 6px; margin: 2px;
-            }
-            QScrollBar::handle:horizontal:hover { background: #7f8c8d; }
-            QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
-            QProgressBar {
-                border: 1px solid #bdc3c7; border-radius: 4px; text-align: center;
-                background-color: white; height: 20px; font-size: 11px;
-            }
-            QProgressBar::chunk { background-color: #27ae60; border-radius: 3px; }
-        """)
 
         self.current_path: str = "/sdcard/Syntrak_records"
         self._pending_dir: Optional[QTreeWidgetItem] = None  # 按需加载：等待拉取的目录节点
@@ -90,66 +43,61 @@ class BvhFileManagerDialog(QDialog):
 
         # -------- UI布局 --------
         main_layout = QHBoxLayout(self)
-        main_layout.setContentsMargins(12, 12, 12, 12)
-        main_layout.setSpacing(12)
+        main_layout.setContentsMargins(22, 18, 22, 18)
+        main_layout.setSpacing(22)
 
         # === 左侧：文件树 ===
         left_layout = QVBoxLayout()
         left_layout.setSpacing(8)
 
-        title_label = QLabel("📁  Device File Tree")
-        title_label.setStyleSheet("font-size: 15px; font-weight: bold; color: #2c3e50;")
+        title_label = QLabel("DEVICE FILES")
+        title_label.setObjectName("ph")
         left_layout.addWidget(title_label)
 
         self.label_path = QLabel(self.current_path)
-        self.label_path.setStyleSheet("color: #7f8c8d; font-size: 11px; padding: 2px 8px;")
+        self.label_path.setObjectName("hint")
         left_layout.addWidget(self.label_path)
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Name", "Type"])
         self.tree.setColumnWidth(0, 320)
         self.tree.setColumnWidth(1, 80)
-        self.tree.setIconSize(QSize(40, 40))
-        self.tree.setIndentation(28)
+        self.tree.setIconSize(QSize(20, 20))
+        self.tree.setIndentation(18)
         self.tree.setAlternatingRowColors(False)
         self.tree.setAnimated(True)
         left_layout.addWidget(self.tree, stretch=1)
 
         # 按钮行1：刷新
         btn_row1 = QHBoxLayout()
-        self.btn_refresh = QPushButton("🔄  Refresh")
+        self.btn_refresh = QPushButton("Refresh")
         btn_row1.addWidget(self.btn_refresh)
         btn_row1.addStretch()
         left_layout.addLayout(btn_row1)
 
         # 按钮行2：删除 + 下载
         btn_row2 = QHBoxLayout()
-        self.btn_delete = QPushButton("🗑  Delete")
-        self.btn_delete.setObjectName("btn_delete")
-        self.btn_download = QPushButton("⬇  Download")
-        self.btn_download.setObjectName("btn_download")
+        self.btn_delete = QPushButton("Delete")
+        self.btn_delete.setProperty("danger", "1")
+        self.btn_download = QPushButton("Download")
+        self.btn_download.setProperty("pri", "1")
         btn_row2.addWidget(self.btn_delete)
         btn_row2.addWidget(self.btn_download)
         left_layout.addLayout(btn_row2)
 
         # 下载任务列表（类似迅雷）
-        download_title = QLabel("⬇️  Download Tasks")
-        download_title.setStyleSheet("font-size: 13px; font-weight: bold; color: #2c3e50; padding: 4px 0;")
+        download_title = QLabel("DOWNLOADS")
+        download_title.setObjectName("ph")
         left_layout.addWidget(download_title)
 
         self.download_list = QListWidget()
-        self.download_list.setStyleSheet("""
-            QListWidget { background-color: #f8f9fa; border: 1px solid #ddd; border-radius: 6px; padding: 4px; }
-            QListWidget::item { padding: 6px; border-bottom: 1px solid #eee; color: #2c3e50; }
-            QListWidget::item:selected { background-color: #e3f2fd; }
-        """)
         self.download_list.setMinimumHeight(120)
         self.download_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.download_list.customContextMenuRequested.connect(self._on_download_list_menu)
         left_layout.addWidget(self.download_list)
 
         self.label_status = QLabel("")
-        self.label_status.setStyleSheet("color: #27ae60; font-size: 11px; padding: 2px 4px;")
+        self.label_status.setObjectName("hint")
         left_layout.addWidget(self.label_status)
 
         main_layout.addLayout(left_layout, stretch=3)
@@ -158,12 +106,12 @@ class BvhFileManagerDialog(QDialog):
         right_layout = QVBoxLayout()
         right_layout.setSpacing(8)
 
-        title_right = QLabel("📝  File Remarks")
-        title_right.setStyleSheet("font-size: 15px; font-weight: bold; color: #2c3e50;")
+        title_right = QLabel("REMARK")
+        title_right.setObjectName("ph")
         right_layout.addWidget(title_right)
 
         self.label_selected_file = QLabel("No file selected")
-        self.label_selected_file.setStyleSheet("color: #7f8c8d; font-size: 11px; padding: 2px 4px;")
+        self.label_selected_file.setObjectName("k")
         self.label_selected_file.setWordWrap(True)
         right_layout.addWidget(self.label_selected_file)
 
@@ -175,8 +123,8 @@ class BvhFileManagerDialog(QDialog):
         # 字数统计 + 保存按钮放同一行，节省垂直空间
         bottom_row = QHBoxLayout()
         self.label_count = QLabel("0 / 200")
-        self.label_count.setStyleSheet("color: #95a5a6; font-size: 11px;")
-        self.btn_save_note = QPushButton("💾  Save Remark")
+        self.label_count.setObjectName("hint")
+        self.btn_save_note = QPushButton("Save remark")
         bottom_row.addWidget(self.label_count)
         bottom_row.addStretch()
         bottom_row.addWidget(self.btn_save_note)
@@ -207,11 +155,11 @@ class BvhFileManagerDialog(QDialog):
         painter = QPainter(pix)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # 文件夹主体
-        painter.setBrush(QColor("#f39c12"))
+        painter.setBrush(QColor("#b3b8c2"))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(4, 14, 40, 28, 4, 4)
         # 文件夹标签
-        painter.setBrush(QColor("#e67e22"))
+        painter.setBrush(QColor("#9a9eb0"))
         painter.drawRoundedRect(4, 10, 18, 10, 3, 3)
         painter.end()
         return QIcon(pix)
@@ -222,11 +170,11 @@ class BvhFileManagerDialog(QDialog):
         painter = QPainter(pix)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # 文件主体
-        painter.setBrush(QColor("#3498db"))
+        painter.setBrush(QColor("#2673f2"))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawRoundedRect(8, 4, 32, 40, 3, 3)
         # 文件折角
-        painter.setBrush(QColor("#2980b9"))
+        painter.setBrush(QColor("#131840"))
         painter.drawPolygon(
             [QPoint(30, 4), QPoint(40, 4), QPoint(40, 14)]
         )
@@ -572,15 +520,15 @@ class BvhFileManagerDialog(QDialog):
         percent = task.progress_percent()
         size_kb = task.total_size / 1024 if task.total_size > 0 else 0
         received_kb = task.received_size / 1024
-        color = "#2c3e50"
+        color = "#131840"
         if task.status == DownloadStatus.DOWNLOADING:
-            color = "#2980b9"
+            color = "#2673f2"
         elif task.status == DownloadStatus.COMPLETED:
-            color = "#27ae60"
+            color = "#15803d"
         elif task.status == DownloadStatus.FAILED:
-            color = "#e74c3c"
+            color = "#b91c1c"
         elif task.status == DownloadStatus.PAUSED:
-            color = "#f39c12"
+            color = "#b45309"
         # 计算耗时
         time_str = ""
         if task.start_time and task.status in (DownloadStatus.DOWNLOADING, DownloadStatus.COMPLETED):

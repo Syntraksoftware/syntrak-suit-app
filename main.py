@@ -5,12 +5,14 @@ import qasync
 
 # 还原最初原始文件名和类名，不要乱改名
 from ble_manager import BleManager
-from ui_main import MainWindow
-from splash_screen import SplashScreen
+from ui.main_window import MainWindow
+from ui.splash_screen import SplashScreen
+from ui import theme
 from log_util import global_logger
 
 def main():
     app = QApplication(sys.argv)
+    app.setFont(theme.load_fonts())
     # 创建qasync循环
     loop = qasync.QEventLoop(app)
     asyncio.set_event_loop(loop)

@@ -34,7 +34,7 @@ class SplashScreen(QWidget):
         self._center_on_screen()
 
         # Logo
-        logo_path = os.path.join(os.path.dirname(__file__), "pics", "welcome.png")
+        logo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pics", "welcome.png")
         self.logo_pixmap = QPixmap(logo_path)
 
         # 动画定时器
