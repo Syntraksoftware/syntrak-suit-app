@@ -27,6 +27,19 @@ describe('Log', () => {
     expect(lines(container)).toEqual(['new line']);
   });
 
+  it('each line shows the time it arrived; All hides debug detail, Debug shows it', async () => {
+    const at = new Date(2026, 10, 6, 14, 3, 9).getTime();
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: [
+      { source: 'suit', line: 'Device connect success', at },
+      { source: 'debug', line: 'Char UUID: c0b0…2011', at },
+    ] }));
+    expect(lines(container)).toEqual(['Device connect success']);
+    expect(container.querySelector('.ll .tm').textContent).toBe('14:03:09');
+    fireEvent.click(screen.getByRole('button', { name: 'Debug' }));
+    expect(lines(container)).toEqual(['Char UUID: c0b0…2011']);
+  });
+
   it('filters by source and searches', async () => {
     const { container } = render(<Log />);
     await act(async () => __setStore({ ...initial(), up: true, log: LOG }));

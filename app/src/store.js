@@ -30,7 +30,7 @@ export function reduce(s, m) {
     }
     case 'log': {
       const log = s.log.length >= LOG_MAX ? s.log.slice(s.log.length - LOG_MAX + 1) : s.log.slice();
-      log.push({ source: m.source, line: m.line });
+      log.push({ source: m.source, line: m.line, at: m._at });
       return { ...s, log };
     }
     case 'files':

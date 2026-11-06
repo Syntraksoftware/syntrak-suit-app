@@ -15,6 +15,10 @@ ONLINE_S = 2.0          # a sensor counts as online if it reported within this m
 def classify(line: str) -> str:
     if line.startswith("[FW] "):
         return "firmware"
+    # developer detail: the characteristic dump, reply sizes, and the Mac's expected conn params miss
+    # (macOS can't ask for a faster interval; the Connect page says so)
+    if line.startswith(("=====", "Char UUID:")) or "payload len:" in line or "update_connection_parameters" in line:
+        return "debug"
     if line.startswith(("[FileMgr]", "[FileList", "[FileRemark")):
         return "files"
     if "[ANGLES]" in line or "[RENDER]" in line:

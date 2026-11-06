@@ -13,7 +13,7 @@ export function createLink({ url = BACKEND_URL, WebSocketImpl = globalThis.WebSo
     ws.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }       // one bad message never stops the stream
-      m._t = performance.now() / 1000;
+      m._t = performance.now() / 1000; m._at = Date.now();
       emit(m);
     };
     ws.onclose = () => {

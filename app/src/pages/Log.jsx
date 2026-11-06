@@ -5,6 +5,9 @@ import { useSuit, send } from '../useSuit.js';
 import { Fig, Seg, Row } from '../ui.jsx';
 
 const SOURCES = [['all', 'All'], ['suit', 'Suit'], ['files', 'Files'], ['firmware', 'Firmware'], ['warn', 'Warnings'], ['debug', 'Debug']];
+const clock = (at) => (at ? new Date(at).toLocaleTimeString('en-GB', { hour12: false }) : '');
+// All = what a person needs; debug detail (characteristic dump, reply sizes, per-frame lines) only under Debug
+const wanted = (source, l) => (source === 'all' ? l.source !== 'debug' : l.source === source);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export default function Log() {
@@ -13,10 +16,10 @@ export default function Log() {
   const [frozen, setFrozen] = useState(null), [cut, setCut] = useState(null), [debug, setDebug] = useState(false);
   // Clear remembers the last line, not a count: once the log is full, old lines roll off the front
   const src = frozen ?? log, all = src.slice(src.indexOf(cut) + 1);
-  const shown = all.filter((l) => (source === 'all' || l.source === source) && (!q || l.line.toLowerCase().includes(q.toLowerCase())));
+  const shown = all.filter((l) => wanted(source, l) && (!q || l.line.toLowerCase().includes(q.toLowerCase())));
   const exportTxt = () => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([shown.map((l) => `[${l.source}] ${l.line}`).join('\n')], { type: 'text/plain' }));
+    a.href = URL.createObjectURL(new Blob([shown.map((l) => `${clock(l.at)} [${l.source}] ${l.line}`).join('\n')], { type: 'text/plain' }));
     a.download = 'syntrak-log.txt';
     a.click();
   };
@@ -33,7 +36,7 @@ export default function Log() {
       <div className="log-ws pad">
         <Fig no="SYSTEM LOG" ti="LAST 2000 LINES" foot={<span className="hint">{frozen ? 'Paused' : 'Newest at the bottom'}</span>}>
           <div className="logb">
-            {shown.map((l, i) => <div key={i} className="ll"><span className={`lt src-${l.source}`}>{l.source.toUpperCase()}</span><span className="lm">{l.line}</span></div>)}
+            {shown.map((l, i) => <div key={i} className="ll"><span className="tm">{clock(l.at)}</span><span className={`lt src-${l.source}`}>{l.source.toUpperCase()}</span><span className="lm">{l.line}</span></div>)}
             {!shown.length && <p className="hint">Nothing here yet</p>}
           </div>
         </Fig>

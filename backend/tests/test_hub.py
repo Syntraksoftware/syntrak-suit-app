@@ -51,7 +51,7 @@ def test_state_lists_found_devices(hub):
 
 def test_classify():
     assert classify("[FW] boot ok") == "firmware"
-    assert classify("[FileList Reply] payload len:702") == "files"
+    assert classify("[FileMgr] upload done") == "files"
     assert classify("Update conn params failed: x") == "warn"
     assert classify("[ANGLES] [HOST..] S1:0/0/0") == "debug"
     assert classify("Device connect success") == "suit"
@@ -59,3 +59,13 @@ def test_classify():
 
 def test_log_message(hub):
     assert hub.log("[FW] boot ok") == {"type": "log", "source": "firmware", "line": "[FW] boot ok"}
+
+
+def test_classify_moves_connection_detail_out_of_the_way():
+    # the characteristic dump and reply sizes are for developers; the Mac's conn params line is expected, not a warning
+    assert classify("===== Discovered Characteristics =====") == "debug"
+    assert classify("Char UUID: c0b0a090-8070-6050-4030-2011ddddbbaa | Properties: ['notify', 'read']") == "debug"
+    assert classify("[FileList Reply] payload len:702") == "debug"
+    assert classify("Update conn params failed: 'BleakClientCoreBluetooth' object has no attribute 'update_connection_parameters'") == "debug"
+    assert classify("Device connect success") == "suit"
+    assert classify("[FileMgr] delete ok") == "files"

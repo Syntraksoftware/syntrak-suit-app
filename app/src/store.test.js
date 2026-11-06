@@ -51,6 +51,11 @@ describe('store', () => {
     expect(s.state?.connected).toBeFalsy();
   });
 
+  it('a log line keeps the wall-clock time it arrived', () => {
+    const s = reduce(initial(), { type: 'log', source: 'suit', line: 'hi', _at: 1793975000000 });
+    expect(s.log[0]).toEqual({ source: 'suit', line: 'hi', at: 1793975000000 });
+  });
+
   it('files, remark and downloads are kept by path / latest', () => {
     let s = reduce(initial(), { type: 'files', path: '/sdcard/Syntrak_records', items: [{ name: '20261106', type: 'dir' }] });
     s = reduce(s, { type: 'remark', path: '/a.bvh', text: 'hi' });
