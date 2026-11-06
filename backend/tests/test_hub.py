@@ -1,0 +1,61 @@
+from backend.hub import classify
+
+IMU10 = {10: {"online": True, "quat": (0.06, -0.67, 0.05, -0.74), "status": 0x11}}
+
+
+def test_pose_message(hub):
+    m = hub.on_angles({1: [10.0, 0.0, 0.0], "frame_cnt": 2516})
+    assert m == {"type": "pose", "frame": 2516, "bones": {"Hips": [1, 0, 0, 0]}, "angles": {"1": [10.0, 0.0, 0.0]}}
+
+
+def test_old_firmware_packet_has_no_frame(hub):
+    assert hub.on_angles({1: [0.0, 0.0, 0.0]})["frame"] is None
+
+
+def test_sensor_health_and_rates(hub):
+    hub.on_imu(IMU10, now=99.5)
+    hub.sensors(now=100.0)                    # starts the rate window
+    for _ in range(20):
+        hub.on_imu(IMU10, now=100.5)
+    m = hub.sensors(now=101.0)                # 20 notifies in 1.0 s
+    s10 = m["sensors"]["10"]
+    assert s10["online"] and s10["still"] and s10["status"] == 0x11 and s10["rate"] == 20.0
+    assert s10["q"] == [0.06, -0.67, 0.05, -0.74]
+    assert m["sensors"]["2"]["online"] is False
+    assert m["link"]["imu_hz"] == 20.0
+
+
+def test_sensor_goes_offline_after_two_seconds(hub):
+    hub.on_imu(IMU10, now=100.0)
+    assert hub.sensors(now=101.9)["sensors"]["10"]["online"] is True
+    assert hub.sensors(now=102.1)["sensors"]["10"]["online"] is False
+
+
+def test_disconnect_clears_suit_state(hub):
+    hub.set_connected("57F7BFCA")
+    hub.set_device("HW_V0.1", "SW_V1.0_202608", "Syntrak Ski Motion Cap Suit Gen1", 100)
+    hub.set_recording(True)
+    hub.set_connected(None)
+    st = hub.state()
+    assert st["connected"] is False and st["device"] is None and st["recording"] is False
+
+
+def test_state_lists_found_devices(hub):
+    hub.set_scanning(True)
+    hub.add_device("57F7BFCA-3AE8", "Syntrak Ski Motion Cap Suit Gen1")
+    hub.add_device("57F7BFCA-3AE8", "Syntrak Ski Motion Cap Suit Gen1")   # reported twice
+    st = hub.state()
+    assert st["scanning"] is True
+    assert st["devices"] == [{"address": "57F7BFCA-3AE8", "name": "Syntrak Ski Motion Cap Suit Gen1"}]
+
+
+def test_classify():
+    assert classify("[FW] boot ok") == "firmware"
+    assert classify("[FileList Reply] payload len:702") == "files"
+    assert classify("Update conn params failed: x") == "warn"
+    assert classify("[ANGLES] [HOST..] S1:0/0/0") == "debug"
+    assert classify("Device connect success") == "suit"
+
+
+def test_log_message(hub):
+    assert hub.log("[FW] boot ok") == {"type": "log", "source": "firmware", "line": "[FW] boot ok"}
