@@ -2,24 +2,40 @@
 // selected; downloads run in the backend, so they keep going whatever page is open.
 import { useEffect, useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
-import { Fig, Tag, Row } from '../ui.jsx';
+import { Fig, Tag } from '../ui.jsx';
+import { folderInfo, sortFolders, sortFiles, taskText, taskFor } from '../sdfiles.js';
 
 export const ROOT = '/sdcard/Syntrak_records';
 const REMARK_MAX = 200;
 const isDir = (item) => item.type === 'dir';
 
-function Tree({ path, files, open, sel, onOpen, onSelect, depth = 0 }) {
-  return (files[path] ?? []).map((item) => {
+const STATE = { downloading: (t) => (t.total ? `${Math.round((100 * t.received) / t.total)}%` : '…'), completed: () => '✓ saved', failed: () => 'failed', pending: () => 'queued', paused: () => 'paused' };
+
+function Tree({ path, files, open, sel, tasks, onOpen, onSelect, depth = 0 }) {
+  const items = files[path] ?? [];
+  const list = [...sortFolders(items.filter(isDir)), ...sortFiles(items.filter((i) => !isDir(i)))];
+  return list.map((item) => {
     const full = `${path}/${item.name}`, dir = isDir(item);
-    return (
-      <div key={full}>
-        <div className={`trow${sel?.path === full ? ' sel' : ''}`} style={{ paddingLeft: 10 + depth * 18 }}
-          onClick={() => (dir ? onOpen(full) : onSelect(full, false))}>
-          <span className="tgl">{dir ? (open.has(full) ? '▾' : '▸') : ''}</span>
-          <span>{item.name}</span>
-          {dir && files[full] && <span className="k">{`${files[full].length} files`}</span>}
+    if (dir) {
+      const { label, future } = folderInfo(item.name), n = files[full]?.length;
+      return (
+        <div key={full}>
+          <div className={`trow dir${sel?.path === full ? ' sel' : ''}`} style={{ paddingLeft: 10 + depth * 18 }} onClick={() => onOpen(full)}>
+            <span className="tgl">{open.has(full) ? '▾' : '▸'}</span>
+            <span className="tname">{label}</span>
+            {label !== item.name && <span className="traw">{item.name}</span>}
+            {future && <span className="tag warn">clock wasn't synced</span>}
+            <span className="k">{n == null ? '' : `${n} recording${n === 1 ? '' : 's'}`}</span>
+          </div>
+          {open.has(full) && <Tree path={full} files={files} open={open} sel={sel} tasks={tasks} onOpen={onOpen} onSelect={onSelect} depth={depth + 1} />}
         </div>
-        {dir && open.has(full) && <Tree path={full} files={files} open={open} sel={sel} onOpen={onOpen} onSelect={onSelect} depth={depth + 1} />}
+      );
+    }
+    const t = taskFor(tasks, full);
+    return (
+      <div key={full} className={`trow file${sel?.path === full ? ' sel' : ''}`} style={{ paddingLeft: 28 + depth * 18 }} onClick={() => onSelect(full)}>
+        <span className="tname">{item.name}</span>
+        {t && <span className={`tstate ${t.status}`}>{(STATE[t.status] ?? (() => t.status))(t)}</span>}
       </div>
     );
   });
@@ -56,6 +72,8 @@ export default function SdCard() {
     if (sel && window.confirm(`Delete ${sel.path} from the suit? This can't be undone.`)) send({ cmd: 'delete', path: sel.path, dir: sel.dir });
   };
   const tasks = downloads?.tasks ?? [];
+  // one row per file, newest download first (a retry adds a new task for the same file)
+  const shown = [...new Set(tasks.map((t) => t.remote))].reverse().map((r) => taskFor(tasks, r));
   return (
     <div className="page">
       <div className="sub">
@@ -70,7 +88,7 @@ export default function SdCard() {
         <Fig no="ON THE SUIT" ti={on && files[ROOT] ? `${files[ROOT].length} FOLDERS` : ''}>
           {!on ? <p className="hint">Connect a suit first</p>
             : !files[ROOT] ? <p className="hint">Reading the SD card…</p>
-              : <div className="tree"><Tree path={ROOT} files={files} open={open} sel={sel} onOpen={openDir} onSelect={selectFile} /></div>}
+              : <div className="tree"><Tree path={ROOT} files={files} open={open} sel={sel} tasks={tasks} onOpen={openDir} onSelect={selectFile} /></div>}
         </Fig>
         <div className="sd-side">
           <Fig no={sel ? sel.path.split('/').pop().toUpperCase() : 'NOTHING SELECTED'} ti={sel?.dir ? 'FOLDER' : sel ? 'RECORDING' : ''}>
@@ -84,12 +102,23 @@ export default function SdCard() {
           </Fig>
           <Fig no="DOWNLOADS" ti={tasks.length ? `${tasks.filter((t) => t.status === 'downloading').length} RUNNING` : ''}
             foot={downloads?.dir ? <span className="hint">{`Saved to ${downloads.dir}`}</span> : null}>
-            {!tasks.length ? <p className="hint">Nothing downloaded yet</p> : tasks.map((t) => (
-              <div key={t.remote} className="dl">
-                <Row k={t.remote.split('/').slice(-2).join('/')} tone={t.status === 'failed' ? 'warn' : t.status === 'completed' ? 'ok' : undefined}>{t.status}</Row>
-                <div className="prog"><i style={{ width: `${t.total ? (100 * t.received) / t.total : 0}%` }} /></div>
-              </div>
-            ))}
+            {!shown.length ? <p className="hint">Nothing downloaded yet</p> : shown.map((t) => {
+              const name = t.remote.split('/').pop();
+              return (
+                <div key={t.remote} className={`dl ${t.status}`}>
+                  <div className="dlh">
+                    <b>{name}</b><span className="k">{t.remote.split('/').slice(-2, -1)[0]}</span>
+                    {t.status === 'failed' && (
+                      <button type="button" className="sm" aria-label={`Retry ${name}`} disabled={!on} onClick={() => send({ cmd: 'download', path: t.remote })}>Retry</button>
+                    )}
+                  </div>
+                  <div className={`prog${t.status === 'downloading' && !t.total ? ' wait' : ''}`}>
+                    <i style={{ width: `${t.status === 'completed' ? 100 : t.total ? (100 * t.received) / t.total : 0}%` }} />
+                  </div>
+                  <div className="dlt">{taskText(t)}</div>
+                </div>
+              );
+            })}
           </Fig>
         </div>
       </div>

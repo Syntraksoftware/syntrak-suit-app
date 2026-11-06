@@ -56,6 +56,26 @@ describe('SD card', () => {
     expect(screen.getByText('20261107')).toBeTruthy();
   });
 
+  it('downloads show progress, a failed one can be retried, and the file row shows its state', async () => {
+    const f11 = `${ROOT}/20261106/11.bvh`, f1 = `${ROOT}/20261106/1.bvh`;
+    await act(async () => __setStore(connected({
+      files: { [ROOT]: [{ name: '20261106', type: 'dir' }], [`${ROOT}/20261106`]: [{ name: '11.bvh', type: 'file' }, { name: '1.bvh', type: 'file' }] },
+      downloads: { dir: '/Users/x/Desktop/bvhdownload', tasks: [
+        { remote: f11, local: '/x/11.bvh', status: 'failed', received: 0, total: 0 },
+        { remote: f1, local: '/x/1.bvh', status: 'downloading', received: 12595, total: 43993 },
+      ] },
+    })));
+    const { container } = render(<SdCard />);
+    expect(screen.getByText('Failed · the suit sent nothing')).toBeTruthy();
+    expect(screen.getByText('12.3 KB of 43.0 KB · 29%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry 11.bvh' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'download', path: f11 });
+    fireEvent.click(screen.getByText('Fri 6 Nov 2026'));            // folder shown as its date
+    const rows = [...container.querySelectorAll('.trow.file')].map((r) => r.textContent);
+    expect(rows[0]).toMatch(/^1\.bvh.*29%/);                        // natural order, inline progress
+    expect(rows[1]).toMatch(/^11\.bvh.*failed/);
+  });
+
   it('not connected: says so instead of a tree', async () => {
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
     render(<SdCard />);
