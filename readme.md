@@ -36,7 +36,10 @@ Python / PyQt6 / Bleak（BLE GATT 客户端）/ PyVista、Qt3D（3D 人偶可视
   - 输出坐标约定：+y 上，人物面向 +z，解剖学左侧在 +x；骨骼名按解剖学左右（只做 L/R 改名，不做镜像）
   - 8 个页面：Connect、Live（Telos 滑雪人实时跟随，正/侧/顶/自由/正+侧视角，滑雪人/骨架/两者，膝角·髋高·前倾）、Calibrate（仅指引，校准在手表上做）、Sensors（我们 13 个绑带在滑雪人上的位置与状态）、Graphs（按传感器/分组选，Y/X/Z，10/30/60 s）、SD card、Log、Settings
   - Tauri App 启动时若后端未运行会自动 `exec .venv/bin/python -m backend`，关窗口时停止
-  - 切换页面不再重建 3D（已打开的页面保留、隐藏时暂停 3D），加淡入动画
+  - 切换页面不再重建 3D（已打开的页面保留、隐藏时暂停 3D，隐藏页面不再随数据重绘），加淡入动画
+  - SD 卡：文件夹按日期显示、最新在前（时钟未同步的日期标出并排后），文件自然排序，每个文件显示下载状态；下载显示百分比和字节数，可暂停/继续（中断的下载从断点继续）；删除在页面内确认（Tauri 窗口不支持 `window.confirm`）；刷新会重读根目录和所有已展开的文件夹并显示更新时间
+  - Connect：必须先选中套装才能连接（之前会直接连第一台）；Log 按来源上色
+  - 开发分支：`feat/suit-app`
 - 2026-11-06 **后端重构 + macOS 修复**
   - 套装通信代码移入 `backend/`：`ble_manager.py`、`sensor_data_parser.py`、`download_manager.py`、`bleNotifyReassembler.py` 在原位置只剩一行转发，旧 import 照常可用；PyQt 界面移入 `ui/`
   - macOS 文件列表无显示：命令写入改 `response=True`（命令特征只声明 write，CoreBluetooth 会静默丢弃无应答写）

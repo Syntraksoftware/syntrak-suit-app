@@ -1,6 +1,6 @@
 # 交接：Syntrak Suit App + Python 后端（2026-11-06）
 
-分支 `feat/algo-test`（未 push）。写给接手的人（Matthew、Leo）：现在到了哪一步、怎么跑、哪些已经用真套装验证过、哪些还没有、留下了什么问题。
+分支 `feat/suit-app`（从 `feat/algo-test` 开出，都未 push）。写给接手的人（Matthew、Leo）：现在到了哪一步、怎么跑、哪些已经用真套装验证过、哪些还没有、留下了什么问题。
 
 ## 一句话
 
@@ -50,6 +50,7 @@ App → 后端命令：scan、connect{address}、disconnect、record{on}、sync_
 - 后端：扫描、连接、pose 20–21/s、sensors 5/s、state 有固件 `SW_V1.0_202608` 和电量；断开后 `connected:false`、不再发 pose、后端不崩。
 - SD 卡（经后端）：根目录 14 个文件夹，`20261106` 下 10 个文件，`1.bvh`（43993 B）1.5 秒下载完成。
 - App：连到后端，chip 显示正确；无套装时 Live 的滑雪人站姿、双板平行、脚在地面；Sensors 绑带位置；Calibrate 两个姿势图。
+- App 自动启动后端：Matthew 重开 App 后，正在运行的后端的父进程就是 App（`target/debug/app`）。
 - PyQt 上位机回归（`tools/ui_smoke.py`）通过。
 
 ## 还没验证（下一步要做）
@@ -57,7 +58,7 @@ App → 后端命令：scan、connect{address}、disconnect、record{on}、sync_
 1. **左右方向**：穿戴者举左手 → 滑雪人举左手（Front 视角在屏幕右边）。逻辑和测试都对，但还没真人确认。
 2. **蹲和前倾**：Live 的膝角、髋高、前倾数字跟着动；滑雪人蹲下时脚不离地。
 3. **SD 卡在 App 里**：浏览、下载时切换页面，下载继续。
-4. **App 自动开关后端**（`app/src/backendProcess.js`）：没有后端时开 App → 后端自动启动；关窗口 → 后端停止（`lsof -iTCP:8765` 为空）。
+4. **关窗口时后端是否停止**（`app/src/backendProcess.js`）：自动启动已确认；关窗口 → `lsof -iTCP:8765` 应为空，还没确认。
 5. 前端还没做最后的整体代码审查（后端已审，4 个 Important 已修）。
 
 ## 给 Leo / 固件的问题
@@ -67,6 +68,12 @@ App → 后端命令：scan、connect{address}、disconnect、record{on}、sync_
 - **帧号走得慢**：80 个角度包帧号只走 57（每包 0.71 帧），包会重复同一帧或计数不是 60Hz。
 - **欧拉角没有 wrap**（例如 505.5°），App 显示时折到 ±180°（Settings 可改回原始）。
 - 第 4 个特征 `…2014…`（notify）没有用到；SD 卡有一个 `20410611` 文件夹（时钟未同步时写的日期）。
+
+## SD 卡下载的已知情况
+
+- `20261106/11.bvh` 下载失败：`.downloading` 文件 0 字节，套装一片数据都没发（重试 10 次后放弃）。可能那个文件还在录制，或套装回了错误；在 App 里点 Resume 再试，看 Log 页里套装说了什么。
+- App 重开后 Downloads 卡是空的：后端只在下载状态变化时才推 `downloads`，新连接收不到之前的记录。要修：新客户端连上时补发一次 `downloads`（和 `files`）。
+- 后端新增了 `pause_download` / `resume_download` 命令，需要重启后端（重开 App）才生效。
 
 ## 延后的小问题（不影响 demo）
 
