@@ -2,6 +2,7 @@
 // with a fixed orthographic camera, redrawn only on resize or when asked.
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadSkier } from './character.js';
 
 const HEIGHT = 1.75;      // metres, head to sole
@@ -56,8 +57,9 @@ export function pose(sk, kind) {
   return sk;
 }
 
-/** Draw `object` into `el` with a fixed front camera (turned by `yaw`). onDraw(camera, w, h) after each draw. */
-export function staticFigure(el, object, { yaw = 0, onDraw } = {}) {
+/** Draw `object` into `el` with a front camera (turned by `yaw`). onDraw(camera, w, h) after each draw.
+ *  rotate: drag to turn, scroll to zoom, double-click to go back; it still draws only when something changes. */
+export function staticFigure(el, object, { yaw = 0, onDraw, rotate = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(devicePixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -85,8 +87,18 @@ export function staticFigure(el, object, { yaw = 0, onDraw } = {}) {
     renderer.render(scene, camera);
     onDraw?.(camera, w, h);
   }
+  let controls = null;
+  if (rotate) {
+    const target = new THREE.Vector3(0, 0.92, 0), home = () => { camera.position.set(0, 0.92, 5); camera.zoom = 1; controls.target.copy(target); controls.update(); };
+    controls = new OrbitControls(camera, renderer.domElement);
+    Object.assign(controls, { enablePan: false, minZoom: 0.6, maxZoom: 3, maxPolarAngle: Math.PI * 0.62 });
+    controls.target.copy(target);
+    controls.addEventListener('change', draw);
+    renderer.domElement.addEventListener('dblclick', home);
+    renderer.domElement.style.cursor = 'grab';
+  }
   const ro = new ResizeObserver(draw);
   ro.observe(el);
   draw();
-  return { scene, camera, draw, dispose() { ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); } };
+  return { scene, camera, draw, dispose() { ro.disconnect(); controls?.dispose(); renderer.dispose(); renderer.domElement.remove(); } };
 }

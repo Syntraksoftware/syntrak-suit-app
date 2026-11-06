@@ -56,7 +56,7 @@ export function createStage(el, { getPose }) {
     view = v;
     cam.position.fromArray(VIEWS[v === 'split' ? 'front' : v]);
     controls.target.copy(TARGET);
-    controls.enabled = v === 'free';
+    controls.enabled = true;                          // every view can be dragged round; the buttons only set where you start
     controls.update();
     fit();
   }

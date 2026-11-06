@@ -18,7 +18,7 @@ function PoseFigure({ kind, yaw }) {
   const el = useRef(null);
   useEffect(() => {
     let fig = null, gone = false;
-    skierCopy().then((sk) => { if (sk && !gone) fig = staticFigure(el.current, pose(sk, kind), { yaw }); });
+    skierCopy().then((sk) => { if (sk && !gone) fig = staticFigure(el.current, pose(sk, kind), { yaw, rotate: true }); });
     return () => { gone = true; fig?.dispose(); };
   }, [kind, yaw]);
   return <div ref={el} className="posefig" />;
@@ -45,10 +45,10 @@ export default function Calibrate() {
           </div>
         </Fig>
         <div className="cal-poses">
-          <Fig no="POSE 1" ti="T-POSE" className="posecard" foot={<><span className="hint">Arms out to the sides, level</span><span className="read">hold 3 s</span></>}>
+          <Fig no="POSE 1" ti="T-POSE" className="posecard" foot={<><span className="hint">Arms out to the sides, level · drag to turn</span><span className="read">hold 3 s</span></>}>
             <PoseFigure kind="tpose" yaw={0} />
           </Fig>
-          <Fig no="POSE 2" ti="ARMS FORWARD" className="posecard" foot={<><span className="hint">Arms straight in front, level</span><span className="read">hold 3 s</span></>}>
+          <Fig no="POSE 2" ti="ARMS FORWARD" className="posecard" foot={<><span className="hint">Arms straight in front, level · drag to turn</span><span className="read">hold 3 s</span></>}>
             <PoseFigure kind="forward" yaw={-0.75} />
           </Fig>
         </div>
