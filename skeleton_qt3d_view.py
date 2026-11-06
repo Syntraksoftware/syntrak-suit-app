@@ -1216,12 +1216,6 @@ class Qt3DSkeletonWidget(QWidget):
     def is_bvh_retarget(self):
         return self._bvh_retarget
 
-    def is_bvh_retarget(self):
-        return self._bvh_retarget
-
-    def is_bvh_retarget(self):
-        return self._bvh_retarget
-
     def load_bvh(self, file_path):
         """加载BVH文件并进入播放模式"""
         try:

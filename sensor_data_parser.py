@@ -4,7 +4,6 @@ sensor_data_parser.py
 维护13个传感器的最新状态，供传感器查看窗口使用。
 """
 from PyQt6.QtCore import QObject, pyqtSignal
-import struct
 import time
 
 # 传感器ID→名称映射（与传感器端固件一致，ID=1~13）
@@ -103,35 +102,6 @@ class SensorDataParser(QObject):
         self.sensors = {}
         for sid in range(SENSOR_ID_MIN, SENSOR_ID_MAX + 1):
             self.sensors[sid] = SensorData(sid)
-
-    def parse_packet(self, data: bytes):
-        """
-        解析一个完整的 ble_imu_pkt_t 数据包。
-        data 是 notify 收到的原始字节（可能包含head）。
-        """
-        if len(data) < 20:
-            return False
-
-        try:
-            # 跳过 head (pkg_type + pkg_len = 3字节)
-            # ble_imu_pkt_t: head(3) + sensor_id(1) + q[4](16) = 20字节
-            sensor_id = data[3]
-            # q[0..3] 是 float little-endian
-            qw, qx, qy, qz = struct.unpack_from('<4f', data, 4)
-            # status 不在 ble_imu_pkt_t 里，暂时设为0
-            # （后续如果需要状态，可以扩展数据包或从其他通道获取）
-            status = 0
-
-            if sensor_id < SENSOR_ID_MIN or sensor_id > SENSOR_ID_MAX:
-                return False
-
-            self.sensors[sensor_id].update(qw, qx, qy, qz, status)
-            self.sig_sensor_updated.emit(sensor_id)
-            return True
-
-        except Exception as e:
-            print(f"[SensorDataParser] 解析失败: {e}")
-            return False
 
     def get_sensor(self, sensor_id):
         """获取指定传感器的数据"""
