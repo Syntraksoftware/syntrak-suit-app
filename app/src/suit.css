@@ -88,3 +88,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .tracecv { display: block; width: 100%; height: 150px; }
 .gc .empty { height: 150px; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 12.5px; background: var(--sunken); border-radius: 8px; text-align: center; padding: 0 20px; }
 .gc .legend { margin: 8px 0 0; }
+/* SD card */
+.sd-ws { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.sd-side { display: grid; gap: 16px; align-content: start; }
+.tree { overflow: auto; }
+.trow { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.trow:hover { background: var(--hover); } .trow.sel { background: var(--sel); font-weight: 600; }
+.trow .tgl { width: 10px; color: var(--muted); } .trow .k { margin-left: auto; color: var(--faint); font-size: 11.5px; }
+.remark { width: 100%; min-height: 110px; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-strong); margin: 4px 0 10px; resize: vertical; color: var(--text); }
+.remark:focus { outline: none; border-color: var(--ink); }
+button.danger { color: var(--bad); }
+.dl { padding: 4px 0; } .prog { height: 5px; background: var(--sunken); border-radius: 3px; overflow: hidden; margin: 4px 0 2px; }
+.prog i { display: block; height: 100%; background: var(--ink); }
