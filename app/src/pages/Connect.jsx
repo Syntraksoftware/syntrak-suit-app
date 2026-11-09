@@ -6,6 +6,26 @@ import { Fig, Tag, Row, Big, onlineSet } from '../ui.jsx';
 import { go } from '../shell/useRoute.js';
 import { ROOT } from './SdCard.jsx';
 import { folderInfo, sortFolders } from '../sdfiles.js';
+import { NAMES, stateOf } from '../sensors.js';
+
+const SAY = { live: 'sending', stale: 'slow', off: 'off' };
+
+/** Just connected, the question is "are all the straps on?": every sensor, two columns, by id. */
+function SensorList({ sensors }) {
+  if (!sensors) return <p className="hint">Waiting for the suit's sensor data…</p>;
+  return (
+    <div className="sgrid">
+      {[...Array(13)].map((_, i) => {
+        const sid = i + 1, st = stateOf(sensors.sensors?.[String(sid)]);
+        return (
+          <div key={sid} className={`srow${st === 'off' ? ' off' : ''}`} data-sid={sid}>
+            <span><span className={`sd${st === 'live' ? '' : st === 'stale' ? ' warn' : ' off'}`} />{`S${sid} ${NAMES[sid]}`}</span><em>{SAY[st]}</em>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const CHANNELS = [
   ['2011 · notify', 'angles, info, files'],
@@ -82,12 +102,16 @@ export default function Connect() {
           <Row k="Firmware">{dev?.fw}</Row>
           <Row k="Recording" tone="k">{state.recording ? 'on' : 'off'}</Row>
         </Fig>
+        <Fig no="SENSORS" ti={sensors ? `${onlineSet(sensors).size} OF 13 SENDING` : ''} className="grow"
+          foot={<button type="button" className="link" onClick={() => go('sensors')}>Open Sensors ›</button>}>
+          <SensorList sensors={sensors} />
+        </Fig>
       </div>
       <Fig no="ON THE SD CARD" ti="NEWEST FIRST" className="conn-sd"
         foot={<><button type="button" className="link" onClick={() => go('sd')}>Open SD card ›</button>
           {listed && <span className="hint right">{folders.length} folder{folders.length === 1 ? '' : 's'}</span>}</>}>
         {!listed ? <p className="hint">Reading the SD card…</p>
-          : folders.slice(0, 6).map((f) => {
+          : folders.map((f) => {
             const { label, future } = folderInfo(f.name), n = files[`${ROOT}/${f.name}`]?.length;
             return (
               <div key={f.name} className="trow" onClick={() => go('sd')}>

@@ -101,7 +101,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .sens-side .bigfig[data-ax="Y"] .bl { color: var(--est); } .sens-side .bigfig[data-ax="X"] .bl { color: var(--dev); }
 .legend { display: flex; gap: 16px; font-size: 12px; margin-bottom: 8px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
-.page > .pad { display: grid; }
+.page > .pad { display: grid; overflow: auto; }   /* a short window scrolls the tab instead of cutting it off */
 /* Calibrate */
 .cal-ws { display: grid; grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1fr); }
 .cal-poses { display: contents; }   /* the two pose cards sit straight in the three-column grid */
@@ -119,14 +119,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .chip2 { font-size: 12px; padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); background: var(--panel); display: inline-flex; align-items: center; flex: none; font-variant-numeric: tabular-nums; }
 .chip2.on { background: var(--ink); color: #fff; border-color: var(--ink); } .chip2.off { color: var(--faint); border-style: dashed; }
 .chip2.on.off { color: color-mix(in srgb, #fff 60%, var(--ink)); }
-.gridg { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); grid-auto-rows: max-content; gap: 16px; padding: 16px; overflow: auto; align-content: start; }
+/* cards share the height they have (no empty band below); past two rows each keeps 240px and the grid scrolls */
+.gridg { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); grid-auto-rows: minmax(240px, 1fr); gap: 16px; padding: 16px; overflow: auto; }
 .gridg > .fig { min-height: auto; }   /* Telos .fig sets min-height 0, which let the rows squeeze and the traces spill over */
-.tracecv { display: block; width: 100%; height: 160px; }
-.gc .empty { height: 160px; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 12.5px; background: var(--sunken); border-radius: 8px; text-align: center; padding: 0 20px; }
+.gc > .fb { display: flex; flex-direction: column; }
+.tracecv { display: block; width: 100%; flex: 1 1 0; height: 0; min-height: 140px; }   /* basis 0: the canvas's own pixel height never feeds back into the layout */
+.gc .empty { flex: 1 1 0; min-height: 140px; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 12.5px; background: var(--sunken); border-radius: 8px; text-align: center; padding: 0 20px; }
 .gc .legend { margin: 8px 0 0; }
 /* SD card */
 .sd-ws { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
-.sd-side { display: grid; gap: 16px; align-content: start; }
+.sd-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.sd-side > .fig { flex: none; }
+.sd-side > .fig:last-child { flex: 1 1 auto; min-height: 0; }   /* Downloads runs to the bottom and scrolls its list */
+.sd-side > .fig:last-child > .fb { overflow: auto; }
 .sd-ws.solo { grid-template-columns: minmax(0, 1fr); }
 .sd-empty { display: flex; align-items: center; justify-content: center; min-height: 0; }
 .tree { overflow: auto; }
@@ -159,7 +164,11 @@ button.danger { color: var(--bad); }
 .ll .tm { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 8px; }
 .page.set { grid-template-rows: minmax(0, 1fr); }
-.set-ws { display: grid; grid-template-columns: minmax(0, 560px); gap: 16px; align-content: start; }
+.set-ws { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start; max-width: 1120px; }
+.set-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.set-col > .fig { flex: none; }
+kbd.kk { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--text); padding: 0 8px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); }
+@media (max-width: 1100px) { .set-ws { grid-template-columns: minmax(0, 1fr); max-width: 560px; } }
 /* Switching tabs: kept pages are hidden, the one shown fades in (Telos's page-in) */
 .pagewrap { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: page-in 0.15s ease-out both; }
 .pagewrap[hidden] { display: none; }
@@ -217,7 +226,12 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 .conn-ws.on { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .conn-main { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; }
 .conn-main > .fig, .conn-sd { flex: none; }
-.conn-sd { align-self: stretch; }
+.conn-sd { align-self: stretch; min-height: 0; }
+.conn-sd > .fb { overflow: auto; }                       /* every folder, newest first, scrolling inside the card */
+.conn-main > .fig.grow { flex: 1 0 auto; }                /* Sensors runs to the bottom of the left column */
+.sgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.sd.warn { background: var(--warn); }
+.conn-main .ff .link { background: none; border: 0; padding: 0; font-weight: 600; color: var(--text); cursor: pointer; }
 .suitrow { display: flex; align-items: center; gap: 12px; }
 .suitrow .sx { flex: 1; min-width: 0; }
 .suitrow .sx b { display: block; } .suitrow .sx span { color: var(--muted); font-size: 12px; }

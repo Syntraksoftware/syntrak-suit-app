@@ -39,4 +39,13 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));   // was "Use this folder": relabelled by the approved design
     expect(send).toHaveBeenCalledWith({ cmd: 'set_download_dir', path: '~/Desktop/runs' });
   });
+
+  it('lists the keyboard shortcuts the app actually listens for', async () => {
+    render(<Settings />);
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
+    for (const [k, what] of [['1 – 8', 'Open a tab, in rail order'], ['R', 'Start or stop recording, on Live'], ['Esc', 'Cancel the check before recording']]) {
+      expect(screen.getByText(what)).toBeTruthy();
+      expect(screen.getByText(k).tagName).toBe('KBD');
+    }
+  });
 });

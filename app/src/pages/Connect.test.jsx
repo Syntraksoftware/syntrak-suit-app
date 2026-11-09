@@ -99,4 +99,20 @@ describe('Connect', () => {
     expect(screen.getByText('Reading the SD card…')).toBeTruthy();
     expect(send.mock.calls.filter(([m]) => m.cmd === 'list_dir')).toEqual([[{ cmd: 'list_dir', path: ROOT }]]);
   });
+
+  it('connected: Sensors lists every strap with its state, and waits honestly before the first snapshot', async () => {
+    const on = { ...st({ connected: true, address: SUIT.address, device: { hw: 'HW', fw: 'FW', name: SUIT.name, battery: 90 } }), files: { [ROOT]: [] } };
+    const { container } = render(<Connect />);
+    await act(async () => __setStore(on));
+    expect(screen.getByText("Waiting for the suit's sensor data…")).toBeTruthy();
+    const sensors = { link: { angle_hz: 20 }, sensors: Object.fromEntries([...Array(13)].map((_, i) => [String(i + 1), { online: i !== 5, rate: i === 7 ? 2 : 20 }])) };
+    await act(async () => __setStore({ ...on, sensors }));
+    expect(container.querySelectorAll('.sgrid .srow')).toHaveLength(13);
+    expect(container.querySelector('[data-sid="6"]').textContent).toBe('S6 L shinoff');
+    expect(container.querySelector('[data-sid="8"]').textContent).toBe('S8 L shoulderslow');
+    expect(container.querySelector('[data-sid="1"]').textContent).toBe('S1 Waistsending');
+    expect(screen.getByText('12 OF 13 SENDING')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Sensors ›' }));
+    expect(go).toHaveBeenCalledWith('sensors');
+  });
 });
