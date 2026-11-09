@@ -1,0 +1,41 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
+import Sensors from './Sensors.jsx';
+import { __setStore } from '../useSuit.js';
+import { initial } from '../store.js';
+
+vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
+vi.mock('../stage/suitFigure.js', () => ({ createSuitFigure: async () => ({ setStates() {}, dispose() {} }) }));
+
+const sensorsMsg = {
+  type: 'sensors',
+  link: { angle_hz: 20.0, imu_hz: 139, frame: 2516, frames_per_packet: 0.71 },
+  sensors: Object.fromEntries([...Array(13)].map((_, i) => [String(i + 1), { online: i + 1 === 10, rate: 19.6, still: false, status: 0x01, q: [1, 0, 0, 0] }])),
+};
+const on = {
+  ...initial(), up: true, state: { connected: true }, sensors: sensorsMsg,
+  pose: { cur: { bones: {}, angles: { 10: [18.14, -67.1, -91.5] } }, prev: { bones: {}, angles: {} }, tCur: 0, tPrev: 0 },
+};
+
+describe('Sensors', () => {
+  it('the picked sensor shows Y / X / Z big, State, Status byte and a link to Graphs; no LINK panel', async () => {
+    const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
+    await act(async () => __setStore(on));
+    expect(screen.queryByText('LINK')).toBeNull();
+    expect(screen.queryByText('FRAMES / PACKET')).toBeNull();
+    const big = [...container.querySelectorAll('.sens-side .bigfig')].map((b) => [b.dataset.ax, b.querySelector('.big').textContent]);
+    expect(big).toEqual([['Y', '18.1°'], ['X', '-67.1°'], ['Z', '-91.5°']]);
+    const row = (k) => [...container.querySelectorAll('.kv')].find((r) => r.firstChild.textContent === k).lastChild.textContent;
+    expect(row('State')).toBe('moving · 20/s');
+    expect(row('Status byte')).toBe('0x01');
+    expect(screen.getByText('Open in Graphs ›')).toBeTruthy();
+  });
+
+  it('not connected: figures and rows read ·', async () => {
+    const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
+    expect([...container.querySelectorAll('.sens-side .big')].map((b) => b.textContent)).toEqual(['·', '·', '·']);
+    const row = (k) => [...container.querySelectorAll('.kv')].find((r) => r.firstChild.textContent === k).lastChild.textContent;
+    expect(row('State')).toBe('·');
+  });
+});

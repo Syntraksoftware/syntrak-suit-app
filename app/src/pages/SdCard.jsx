@@ -2,7 +2,8 @@
 // selected; downloads run in the backend, so they keep going whatever page is open.
 import { useEffect, useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
-import { Fig, Tag } from '../ui.jsx';
+import { go } from '../shell/useRoute.js';
+import { Fig, Tag, Empty } from '../ui.jsx';
 import { folderInfo, sortFolders, sortFiles, taskText, taskFor } from '../sdfiles.js';
 
 export const ROOT = '/sdcard/Syntrak_records';
@@ -101,14 +102,22 @@ export default function SdCard() {
         )}
         <button type="button" className="primary" disabled={!on || !sel || sel.dir || ['downloading', 'pending'].includes(taskFor(tasks, sel.path)?.status)} onClick={() => send({ cmd: 'download', path: sel.path })}>Download</button>
       </div>
-      <div className="sd-ws pad">
-        <Fig no="ON THE SUIT" ti={on && files[ROOT] ? `${files[ROOT].length} FOLDERS` : ''}>
-          {!on ? <p className="hint">Connect a suit first</p>
-            : !files[ROOT] ? <p className="hint">Reading the SD card…</p>
+      <div className={`sd-ws pad${on || shown.length ? '' : ' solo'}`}>
+        {!on ? (
+          <div className="sd-empty">
+            <Empty glyph="▤" title="The SD card is on the suit"
+              action={<button type="button" className="primary" onClick={() => go('connect')}>Open Connect</button>}>
+              Connect the suit to see its recordings and download them. Downloads you've started carry on.
+            </Empty>
+          </div>
+        ) : (
+          <Fig no="ON THE SUIT" ti={files[ROOT] ? `${files[ROOT].length} FOLDERS` : ''}>
+            {!files[ROOT] ? <p className="hint">Reading the SD card…</p>
               : <div className="tree"><Tree path={ROOT} files={files} open={open} sel={sel} tasks={tasks} onOpen={openDir} onSelect={selectFile} /></div>}
-        </Fig>
-        <div className="sd-side">
-          <Fig no={sel ? sel.path.split('/').pop().toUpperCase() : 'NOTHING SELECTED'} ti={sel?.dir ? 'FOLDER' : sel ? 'RECORDING' : ''}>
+          </Fig>
+        )}
+        {(on || shown.length > 0) && <div className="sd-side">
+          {on && <Fig no={sel ? sel.path.split('/').pop().toUpperCase() : 'NOTHING SELECTED'} ti={sel?.dir ? 'FOLDER' : sel ? 'RECORDING' : ''}>
             {sel && !sel.dir ? (
               <>
                 <div className="bl">{`REMARK · ${note.length} OF ${REMARK_MAX}`}</div>
@@ -116,7 +125,7 @@ export default function SdCard() {
                 <button type="button" disabled={!on} onClick={() => send({ cmd: 'save_remark', path: sel.path, text: note })}>Save remark</button>
               </>
             ) : <p className="hint">{sel ? 'Open it to see its recordings' : 'Pick a recording to download or annotate it'}</p>}
-          </Fig>
+          </Fig>}
           <Fig no="DOWNLOADS" ti={tasks.length ? `${tasks.filter((t) => t.status === 'downloading').length} RUNNING` : ''}
             foot={downloads?.dir ? <span className="hint">{`Saved to ${downloads.dir}`}</span> : null}>
             {!shown.length ? <p className="hint">Nothing downloaded yet</p> : shown.map((t) => {
@@ -136,7 +145,7 @@ export default function SdCard() {
               );
             })}
           </Fig>
-        </div>
+        </div>}
       </div>
     </div>
   );

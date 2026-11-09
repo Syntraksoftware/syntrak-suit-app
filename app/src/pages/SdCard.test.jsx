@@ -87,9 +87,29 @@ describe('SD card', () => {
     expect(rows[1]).toMatch(/^11\.bvh.*failed/);
   });
 
-  it('not connected: says so instead of a tree', async () => {
+  it('not connected: one empty card with a way to Connect, no tree, no selection panel', async () => {
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
-    render(<SdCard />);
-    expect(screen.getByText('Connect a suit first')).toBeTruthy();
+    const { container } = render(<SdCard />);
+    expect(screen.getByText('The SD card is on the suit')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open Connect' })).toBeTruthy();
+    expect(screen.queryByText('ON THE SUIT')).toBeNull();
+    expect(screen.queryByText('NOTHING SELECTED')).toBeNull();
+    expect(container.querySelector('.sd-side')).toBeNull();
+  });
+
+  it('not connected with downloads: the empty card and the Downloads panel, progress rows unchanged', async () => {
+    const f1 = `${ROOT}/20261106/1.bvh`;
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: false }, downloads: { dir: '/x', tasks: [
+      { remote: f1, local: '/x/1.bvh', status: 'paused', received: 12595, total: 43993 },
+    ] } }));
+    const { container } = render(<SdCard />);
+    expect(screen.getByText('The SD card is on the suit')).toBeTruthy();
+    expect(screen.queryByText('NOTHING SELECTED')).toBeNull();
+    const d = container.querySelector('.dl');
+    expect(d.querySelector('.pct').textContent).toBe('29%');
+    expect(d.querySelector('b').textContent).toBe('1.bvh');
+    expect(d.querySelector('.dlt')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resume 1.bvh' }).disabled).toBe(true);   // as before: needs the suit
+    expect(screen.getByText('Saved to /x')).toBeTruthy();
   });
 });

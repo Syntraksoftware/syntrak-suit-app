@@ -2,7 +2,7 @@
 // Pause stops following (lines keep arriving underneath); Clear hides what's there so far.
 import { useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
-import { Fig, Seg, Row } from '../ui.jsx';
+import { Fig, Seg, Row, Empty } from '../ui.jsx';
 
 const SOURCES = [['all', 'All'], ['suit', 'Suit'], ['files', 'Files'], ['firmware', 'Firmware'], ['warn', 'Errors'], ['debug', 'Debug']];
 const clock = (at) => (at ? new Date(at).toLocaleTimeString('en-GB', { hour12: false }) : '');
@@ -35,23 +35,22 @@ export default function Log() {
       </div>
       <div className="log-ws pad">
         <Fig no="SYSTEM LOG" ti="LAST 2000 LINES" foot={<span className="hint">{frozen ? 'Paused' : 'Newest at the bottom'}</span>}>
-          <div className="logb">
+          <div className={`logb${shown.length ? '' : ' empty'}`}>
             {shown.map((l, i) => <div key={i} className={`ll${l.source === 'warn' ? ' err' : ''}`}><span className="tm">{clock(l.at)}</span><span className={`lt src-${l.source}`}>{l.source === 'warn' ? 'ERROR' : l.source.toUpperCase()}</span><span className="lm">{l.line}{l.n > 1 && <span className="rep">{`×${l.n}`}</span>}</span></div>)}
-            {!shown.length && <p className="hint">Nothing here yet</p>}
+            {!shown.length && <Empty glyph="≡" title="Nothing logged yet">Lines appear here as the backend and the suit talk: connects, files, firmware messages, errors.</Empty>}
           </div>
         </Fig>
         <div className="log-side">
-          <Fig no="DEBUG LOG">
+          <Fig no="SESSION">
+            <Row k="Lines">{all.length}</Row>
+            <Row k="Errors" tone={all.some((l) => l.source === 'warn') ? 'warn' : undefined}>{plural(all.filter((l) => l.source === 'warn').length, 'error')}</Row>
+            <Row k="Firmware messages">{all.filter((l) => l.source === 'firmware').length}</Row>
+            <hr className="rule" />
             <label className="check">
               <input type="checkbox" checked={debug} onChange={(e) => { setDebug(e.target.checked); send({ cmd: 'debug_log', on: e.target.checked }); }} />
               Write angle_log.txt and per-frame lines
             </label>
             <p className="hint">Off keeps the animation smooth. Turn on only while tuning.</p>
-          </Fig>
-          <Fig no="THIS SESSION">
-            <Row k="Lines">{all.length}</Row>
-            <Row k="Errors" tone={all.some((l) => l.source === 'warn') ? 'warn' : undefined}>{plural(all.filter((l) => l.source === 'warn').length, 'error')}</Row>
-            <Row k="Firmware messages">{all.filter((l) => l.source === 'firmware').length}</Row>
           </Fig>
         </div>
       </div>

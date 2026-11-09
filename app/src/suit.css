@@ -95,6 +95,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .slab b { display: block; font-size: 12.5px; font-weight: 600; } .slab span { font-size: 11px; color: var(--muted); }
 .slab.stale span { color: var(--warn); } .slab.off b, .slab.off span { color: var(--faint); }
 .slab:hover { border-color: var(--ink); background: var(--panel); } .slab.sel { border-color: var(--est); box-shadow: 0 0 0 1px var(--est); }
+.sens-side .tiles3 { margin: 0 0 12px; }
+.sens-side .bigfig .big { font-size: 20px; }
+.sens-side .bigfig[data-ax="Y"] .bl { color: var(--est); } .sens-side .bigfig[data-ax="X"] .bl { color: var(--dev); }
 .legend { display: flex; gap: 16px; font-size: 12px; margin-bottom: 8px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .page > .pad { display: grid; }
@@ -123,22 +126,26 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* SD card */
 .sd-ws { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
 .sd-side { display: grid; gap: 16px; align-content: start; }
+.sd-ws.solo { grid-template-columns: minmax(0, 1fr); }
+.sd-empty { display: flex; align-items: center; justify-content: center; min-height: 0; }
 .tree { overflow: auto; }
-.trow { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.trow { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .trow:hover { background: var(--hover); } .trow.sel { background: var(--sel); font-weight: 600; }
 .trow .tgl { width: 10px; color: var(--muted); } .trow .k { margin-left: auto; color: var(--faint); font-size: 11.5px; }
-.remark { width: 100%; min-height: 110px; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-strong); margin: 4px 0 10px; resize: vertical; color: var(--text); }
+.remark { width: 100%; min-height: 110px; font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-strong); margin: 4px 0 12px; resize: vertical; color: var(--text); }
 .remark:focus { outline: none; border-color: var(--ink); }
 button.danger { color: var(--bad); }
 .dl { padding: 4px 0; } .prog { height: 5px; background: var(--sunken); border-radius: 3px; overflow: hidden; margin: 4px 0 2px; }
 .prog i { display: block; height: 100%; background: var(--ink); }
 /* Log, Settings */
-.search { font: inherit; font-size: 12px; border: 1px solid var(--line-strong); border-radius: 7px; padding: 5px 10px; min-width: 220px; color: var(--text); background: var(--panel); }
-.search:focus { outline: none; border-color: var(--ink); } .search.wide { width: 100%; margin: 4px 0 10px; }
+.search { font: inherit; font-size: 12px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 12px; min-width: 220px; color: var(--text); background: var(--panel); }
+.search:focus { outline: none; border-color: var(--ink); } .search.wide { width: 100%; margin: 4px 0 12px; }
 .log-ws { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
 .log-side { display: grid; gap: 16px; align-content: start; }
+.logb.empty { height: 100%; display: flex; align-items: center; justify-content: center; }
+.logb.empty .blank { box-shadow: none; border: 0; }
 .logb { font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: auto; }
-.ll { display: grid; grid-template-columns: 64px 74px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.ll { display: grid; grid-template-columns: 64px 74px 1fr; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .lt { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding-top: 2px; color: var(--muted); }
 /* src- prefix: plain names (suit, warn) collide with page classes like Connect's .suit */
 .lt.src-suit { color: var(--muted); } .lt.src-warn { color: var(--bad); } .lt.src-files { color: var(--est); }
@@ -147,9 +154,10 @@ button.danger { color: var(--bad); }
 /* errors: red bar and tint so they can't be missed */
 .ll.err { background: color-mix(in srgb, var(--bad) 8%, transparent); box-shadow: inset 3px 0 0 var(--bad); padding-left: 8px; }
 .ll.err .lm { color: var(--bad); }
-.lm .rep { margin-left: 8px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: var(--sunken); color: var(--muted); }
+.lm .rep { margin-left: 8px; font-size: 10px; font-weight: 700; padding: 0 8px; border-radius: 8px; background: var(--sunken); color: var(--muted); }
 .ll .tm { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
-.check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 8px; }
+.page.set { grid-template-rows: minmax(0, 1fr); }
 .set-ws { display: grid; grid-template-columns: minmax(0, 560px); gap: 16px; align-content: start; }
 /* Switching tabs: kept pages are hidden, the one shown fades in (Telos's page-in) */
 .pagewrap { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: page-in 0.15s ease-out both; }
@@ -161,7 +169,7 @@ button.danger { color: var(--bad); }
 /* SD card: a cleaner list and downloads with progress */
 .trow { min-height: 34px; align-items: center; }
 .trow.dir .tname { font-weight: 600; } .trow .traw { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.trow .tag { font-size: 10.5px; padding: 1px 6px; }
+.trow .tag { font-size: 10.5px; padding: 0 8px; }
 .trow.file .tname::before { content: '▸'; color: var(--faint); margin-right: 8px; font-size: 10px; }
 .trow.file { color: var(--text); }
 .tstate { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--muted); }

@@ -1,5 +1,5 @@
 // Sensors: our suit on the skier with each strap's state, labels in two columns (the wearer's right on
-// the left), the selected sensor's angles, and the link's health.
+// the left) and the selected sensor's angles. The link's health lives on Live.
 import { useEffect, useRef, useState } from 'react';
 import { useSuit } from '../useSuit.js';
 import { go } from '../shell/useRoute.js';
@@ -8,7 +8,7 @@ import { NAMES, stateOf, layoutLabels, showAngle, LABEL_W } from '../sensors.js'
 import { Fig, Tag, Row, Big, onlineSet } from '../ui.jsx';
 
 const STATE_TEXT = { live: (s) => `sending · ${Math.round(s.rate)}/s`, stale: (s) => `slow · ${s.rate.toFixed(1)}/s`, off: () => 'off · strap it on' };
-const AX = [['Y', 'var(--est)'], ['X', 'var(--dev)'], ['Z', 'var(--flat)']];
+const AX = ['Y', 'X', 'Z'];   // label colours are in suit.css (.sens-side .bigfig[data-ax])
 
 function SuitFigure({ states, entries, picked, onPick }) {
   const el = useRef(null), fig = useRef(null);
@@ -48,7 +48,6 @@ export default function Sensors({ params }) {
   const entries = Object.fromEntries(Object.entries(sensors?.sensors ?? {}).map(([k, v]) => [Number(k), v]));
   const states = Object.fromEntries([...Array(13)].map((_, i) => [i + 1, on ? stateOf(entries[i + 1]) : 'off']));
   const sel = entries[picked], ang = on ? pose?.cur?.angles?.[String(picked)] : null;
-  const link = sensors?.link, fpp = link?.frames_per_packet;
   return (
     <div className="page">
       <div className="sub">
@@ -61,22 +60,12 @@ export default function Sensors({ params }) {
           <SuitFigure states={states} entries={entries} picked={picked} onPick={setPicked} />
         </Fig>
         <div className="sens-side">
-          <Fig no={`S${picked} · ${NAMES[picked].toUpperCase()}`} ti="NOW">
-            <div className="legend">
-              {ang ? AX.map(([a, c], i) => <span key={a}><i style={{ background: c }} />{`${a} ${showAngle(ang[i]).toFixed(1)}°`}</span>)
-                : <span className="hint">{on ? 'No data: sensor is off' : 'Connect a suit'}</span>}
+          <Fig no={`S${picked} · ${NAMES[picked].toUpperCase()}`} ti="NOW" foot={<a href="#" onClick={(e) => { e.preventDefault(); go('graphs', `s=${picked}`); }}>Open in Graphs ›</a>}>
+            <div className="tiles3">
+              {AX.map((a, i) => <Big key={a} data-ax={a} label={a} value={ang ? `${showAngle(ang[i]).toFixed(1)}°` : null} />)}
             </div>
-            <Row k="Status">{on ? (sel?.online ? `${sel.still ? 'still' : 'moving'} · ${Math.round(sel.rate)}/s` : 'off') : null}</Row>
+            <Row k="State">{on ? (sel?.online ? `${sel.still ? 'still' : 'moving'} · ${Math.round(sel.rate)}/s` : 'off') : null}</Row>
             <Row k="Status byte">{on && sel?.online ? `0x${sel.status.toString(16).padStart(2, '0')}` : null}</Row>
-            <Row k="Graph"><a href="#" onClick={(e) => { e.preventDefault(); go('graphs', `s=${picked}`); }}>Open in Graphs ›</a></Row>
-          </Fig>
-          <Fig no="LINK" ti="LAST SECOND">
-            <div className="tiles">
-              <Big label="ANGLE PACKETS" value={on && link ? link.angle_hz.toFixed(1) : null} unit="/s" />
-              <Big label="IMU NOTIFIES" value={on && link ? Math.round(link.imu_hz) : null} unit="/s" />
-              <Big label="SUIT FRAME" value={on ? link?.frame ?? null : null} />
-              <Big label="FRAMES / PACKET" value={on && fpp != null ? fpp.toFixed(2) : null} tone={fpp != null && fpp < 0.9 ? 'warn' : undefined} />
-            </div>
           </Fig>
         </div>
       </div>

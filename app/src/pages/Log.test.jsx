@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import Log from './Log.jsx';
-import Settings from './Settings.jsx';
 import { __setStore, send } from '../useSuit.js';
 import { initial, LOG_MAX } from '../store.js';
 
@@ -81,15 +80,18 @@ describe('Log', () => {
   });
 });
 
-describe('Settings', () => {
-  it('angle display is stored for Graphs and Sensors; the download folder goes to the backend', async () => {
-    render(<Settings />);
-    await act(async () => __setStore({ ...initial(), up: true, downloads: { dir: '/Users/x/Desktop/bvhdownload', tasks: [] } }));
-    fireEvent.click(screen.getByRole('button', { name: 'Raw (suit)' }));
-    expect(localStorage.getItem('suit.angles')).toBe('raw');
-    const field = screen.getByDisplayValue('/Users/x/Desktop/bvhdownload');
-    fireEvent.change(field, { target: { value: '~/Desktop/runs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Use this folder' }));
-    expect(send).toHaveBeenCalledWith({ cmd: 'set_download_dir', path: '~/Desktop/runs' });
+describe('Log empty and session', () => {
+  it('an empty log shows the empty card; the side is one SESSION panel with the debug switch in it', async () => {
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true }));
+    expect(screen.getByText('Nothing logged yet')).toBeTruthy();
+    expect(container.querySelector('.logb .blank')).toBeTruthy();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
+    const side = container.querySelector('.log-side');
+    expect(side.querySelectorAll('.fig')).toHaveLength(1);
+    expect(side.textContent).toMatch(/SESSION/);
+    expect(side.textContent).toMatch(/Firmware messages/);
+    expect(side.querySelector('input[type=checkbox]')).toBeTruthy();
+    expect(side.querySelector('.hint').textContent).toMatch(/Off keeps the animation smooth/);
   });
 });

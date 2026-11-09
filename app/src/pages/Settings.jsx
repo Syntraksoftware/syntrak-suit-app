@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
 import { angleMode } from '../sensors.js';
 import { Fig, Seg, Row } from '../ui.jsx';
+import pkg from '../../package.json';
 
 export default function Settings() {
   const downloads = useSuit((s) => s.downloads), state = useSuit((s) => s.state);
@@ -10,8 +11,7 @@ export default function Settings() {
   useEffect(() => { if (downloads?.dir) setDir(downloads.dir); }, [downloads?.dir]);
   const pick = (m) => { setMode(m); try { localStorage.setItem('suit.angles', m); } catch { /* private mode: keep the session choice */ } };
   return (
-    <div className="page">
-      <div className="sub" />
+    <div className="page set">
       <div className="set-ws pad">
         <Fig no="DISPLAY">
           <Row k="Angles">
@@ -20,14 +20,15 @@ export default function Settings() {
           <p className="hint">The suit sends Euler angles unwrapped (505° happens). Wrapped folds them into ±180° on Sensors and Graphs.</p>
         </Fig>
         <Fig no="DOWNLOADS">
-          <div className="bl">FOLDER ON THIS MAC</div>
+          <Row k="Saving to">{downloads?.dir}</Row>
           <input className="search wide" value={dir} placeholder="~/Desktop/bvhdownload" onChange={(e) => setDir(e.target.value)} />
-          <button type="button" disabled={!dir} onClick={() => send({ cmd: 'set_download_dir', path: dir })}>Use this folder</button>
+          <button type="button" disabled={!dir} onClick={() => send({ cmd: 'set_download_dir', path: dir })}>Change</button>
         </Fig>
         <Fig no="ABOUT">
-          <Row k="Suit">{state?.device?.name ?? null}</Row>
-          <Row k="Hardware">{state?.device?.hw ?? null}</Row>
+          <Row k="Suit" tone={state?.device?.name ? undefined : 'k'}>{state?.device?.name ?? 'Not connected'}</Row>
+          <Row k="Hardware" tone={state?.device?.hw ? undefined : 'k'}>{state?.device?.hw ?? 'Not connected'}</Row>
           <Row k="Backend">ws://127.0.0.1:8765</Row>
+          <Row k="App">{pkg.version}</Row>
         </Fig>
       </div>
     </div>
