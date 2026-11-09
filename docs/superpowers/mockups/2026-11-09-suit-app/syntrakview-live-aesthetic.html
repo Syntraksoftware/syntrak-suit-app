@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SyntrakView · Live — agreed direction</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#f7f6f7; --panel:#fff; --sunken:#f1f2f6; --line:rgba(19,24,64,.08); --line-strong:rgba(19,24,64,.16); --text:#131840; --muted:#5b6078; --faint:#9a9eb0; --ink:#131840; --research:#5969AC; --est:#2673f2; --dev:#fa8c1a; --flat:#b3b8c2; --com:#e11d48; --est-bg:#dde9fd; --dev-bg:#feead6; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --sel:#f3f6fd; --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.05); }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font:13px/1.45 "Inter Tight",system-ui,sans-serif; color:var(--text); background:#eceef1; -webkit-font-smoothing:antialiased; padding:36px 0 80px; }
+.wrap { max-width:1240px; margin:0 auto; padding:0 16px; }
+h1 { font-size:22px; letter-spacing:-.015em; } .lead { color:var(--muted); max-width:900px; margin:6px 0 10px; } .lead b { color:var(--text); }
+.src { color:var(--muted); font-size:12px; max-width:900px; margin-bottom:22px; } .src b { color:var(--text); }
+.idea { background:#fff; border-radius:12px; margin-bottom:26px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+.ih { display:flex; gap:14px; align-items:baseline; padding:20px 24px 4px; flex-wrap:wrap; } .ih .n { font-weight:600; font-size:12px; color:var(--muted); } .ih h2 { font-size:17px; letter-spacing:-.01em; }
+.ih .rec { font-size:10.5px; font-weight:600; letter-spacing:.08em; color:var(--est); background:var(--est-bg); padding:2px 7px; border-radius:4px; }
+.idea > p { color:var(--muted); padding:0 24px 14px; max-width:900px; } .idea > p b { color:var(--text); }
+.states { padding:0 24px 18px; } .cap { font-weight:600; font-size:10.5px; letter-spacing:.09em; color:var(--muted); margin-bottom:6px; }
+.scroll { overflow-x:auto; } .scroll .frame { min-width:900px; }
+.frame { border:1px solid var(--line-strong); border-radius:10px; overflow:hidden; background:var(--bg); }
+.note { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; padding:4px 24px 20px; border-top:1px solid var(--line); }
+.note .d h5 { font-size:10.5px; letter-spacing:.09em; color:var(--muted); margin-bottom:5px; } .note .d p { font-size:12.5px; color:var(--muted); } .note .d p b { color:var(--text); }
+.sum { background:#fff; border-radius:12px; padding:22px 24px; margin-bottom:10px; } .sum h2 { font-size:16px; margin-bottom:10px; } .sum p { color:var(--muted); margin-bottom:8px; max-width:940px; } .sum b { color:var(--text); }
+code { font-size:11.5px; background:var(--sunken); padding:0 4px; border-radius:3px; }
+
+/* frame: rail · topbar · place */
+.app { display:grid; grid-template-columns:150px minmax(0,1fr); grid-template-rows:38px 1fr; height:660px; }
+.rail { grid-row:1/-1; background:var(--panel); border-right:1px solid var(--line); padding:11px 8px 10px; display:flex; flex-direction:column; gap:1px; overflow:hidden; }
+.rail img { height:12px; width:auto; align-self:flex-start; margin:5px 8px 8px; }
+.rh { font-size:9px; letter-spacing:.09em; color:var(--faint); font-weight:600; padding:11px 8px 4px; }
+.ri { display:flex; align-items:center; gap:9px; height:26px; padding:0 9px; border-radius:7px; color:var(--muted); font-size:11.5px; white-space:nowrap; }
+.ri b { width:15px; text-align:center; font-weight:400; font-size:12.5px; } .ri.on { background:var(--ink); color:#fff; } .ri .v { margin-left:auto; font-size:10px; color:var(--faint); font-variant-numeric:tabular-nums; } .ri.on .v { color:rgba(255,255,255,.7); }
+.ri.warn b { color:var(--warn); }
+.rsp { flex:1; }
+.top { grid-column:2; display:flex; align-items:center; gap:12px; padding:0 18px; background:var(--panel); border-bottom:1px solid var(--line); font-size:12px; min-width:0; }
+.top .crumb { color:var(--muted); white-space:nowrap; } .top .crumb b { color:var(--text); font-weight:600; } .top .crs { color:var(--faint); margin:0 6px; } .top .grow { flex:1; }
+.chip { font-size:11px; padding:3px 10px; border-radius:999px; border:1px solid var(--line-strong); color:var(--muted); white-space:nowrap; background:var(--panel); } .chip .g { color:var(--ok); }
+.place { grid-column:2; display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--bg); }
+.sub { display:flex; align-items:center; gap:7px; height:42px; padding:0 18px; border-bottom:1px solid var(--line); background:var(--panel); flex:none; overflow:hidden; }
+.tag { font-size:11px; color:var(--muted); padding:3px 9px; border:1px solid var(--line-strong); border-radius:6px; white-space:nowrap; } .tag.warn { color:var(--warn); border-color:currentColor; font-weight:600; }
+.btn { font-size:11px; padding:5px 11px; border-radius:7px; border:1px solid var(--line-strong); background:var(--panel); color:var(--text); white-space:nowrap; } .btn.pri { background:var(--ink); color:#fff; border-color:var(--ink); } .btn.sp { margin-left:auto; }
+.seg2 { display:inline-flex; background:var(--sunken); border-radius:7px; padding:2px; } .seg2 span { padding:3px 10px; border-radius:5px; color:var(--muted); font-size:11px; white-space:nowrap; } .seg2 span.on { background:var(--panel); color:var(--text); box-shadow:0 1px 2px rgba(19,24,64,.08); }
+
+/* panels */
+.cols { flex:1; display:grid; gap:14px; padding:16px; min-height:0; grid-template-columns:minmax(0,1fr) 236px; }
+.col { display:flex; flex-direction:column; gap:14px; min-height:0; min-width:0; overflow:auto; } .col > .fig { flex:none; }
+.fig { background:var(--panel); border:1px solid var(--line); border-radius:11px; box-shadow:var(--shadow); display:flex; flex-direction:column; min-height:0; min-width:0; }
+.fh { display:flex; align-items:baseline; gap:6px; padding:11px 14px 0; } .fh .no { font-size:9.5px; font-weight:600; letter-spacing:.08em; color:var(--muted); } .fh .ti { margin-left:auto; font-size:9.5px; font-weight:600; letter-spacing:.08em; color:var(--faint); }
+.fb { padding:9px 14px 14px; flex:1; min-height:0; }
+.ff { display:flex; gap:8px; padding:8px 14px 11px; border-top:1px solid var(--line); font-size:11px; } .ff .hint { color:var(--faint); }
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.bl { font-size:9.5px; font-weight:600; letter-spacing:.08em; color:var(--muted); margin-bottom:3px; }
+.big { font-size:26px; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; line-height:1.04; } .big small { font-size:12px; color:var(--muted); font-weight:500; letter-spacing:0; margin-left:2px; } .big.warn { color:var(--warn); } .big.k { color:var(--faint); }
+.kv { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:3.5px 0; font-size:12px; } .kv span { color:var(--muted); } .kv b { font-weight:500; font-variant-numeric:tabular-nums; } .kv b.warn { color:var(--warn); } .kv b.ok { color:var(--ok); } .kv b.k { color:var(--faint); font-weight:400; }
+.hr { border:0; border-top:1px solid var(--line); margin:8px 0; }
+
+/* 3D stage */
+.stage { flex:1; position:relative; background:linear-gradient(180deg,#f4f6fa,#eef0f5); border-radius:11px; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; min-height:0; overflow:hidden; }
+.stage .over { position:absolute; left:14px; right:14px; top:12px; display:flex; justify-content:space-between; gap:8px; }
+.stage .foot { position:absolute; left:16px; bottom:12px; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.figure { width:72px; height:158px; border:1.5px dashed var(--line-strong); border-radius:34px 34px 8px 8px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:10px; color:var(--muted); }
+
+/* polish demos */
+.demo { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; padding:4px 24px 20px; }
+.demo .d { border:1px solid var(--line); border-radius:9px; padding:14px; background:var(--bg); } .demo .d h6 { font-size:10px; letter-spacing:.09em; color:var(--muted); font-weight:600; margin-bottom:8px; } .demo .d p { color:var(--muted); font-size:12px; margin-top:8px; }
+.scale { display:flex; align-items:flex-end; gap:6px; height:56px; } .scale i { background:var(--est); border-radius:3px 3px 0 0; width:22px; display:flex; align-items:flex-start; justify-content:center; color:#fff; font-size:8.5px; font-weight:600; padding-top:2px; }
+.empty { background:var(--panel); border:1px solid var(--line); border-radius:9px; height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; text-align:center; padding:0 18px; } .empty .ic { width:30px; height:30px; border-radius:50%; border:1.5px solid var(--line-strong); color:var(--faint); display:flex; align-items:center; justify-content:center; } .empty b { font-size:13px; } .empty small { color:var(--muted); font-size:11.5px; max-width:220px; }
+.swatch { display:flex; gap:6px; } .swatch i { flex:1; height:30px; border-radius:6px; display:flex; align-items:flex-end; padding:3px 5px; font-size:8px; font-weight:600; color:#fff; }
+@media (max-width:760px) { .demo { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SyntrakView · Live — agreed direction</h1>
+  <p class="lead">Where we landed: <b>big 3D stage, one tight capture-health column</b>. The trace is gone — it answered no real question. The column now holds only what you watch while recording. Dead space is solved by a <b>bigger stage</b>, not by filler.</p>
+  <p class="src"><b>Every field is real</b>, from the Live/Sensors code: <code>link.angle_hz</code>, <code>link.imu_hz</code>, <code>link.frame</code>, <code>link.frames_per_packet</code>, battery, online/13, firmware, recording. Hard state drawn: <b>connected, legs S4–S7 offline (9/13), not calibrated</b> — so knee &amp; hip read "needs legs", never a fake number.</p>
+
+  <section class="idea">
+    <div class="ih"><span class="n">→</span><h2>Live, recording not started</h2><span class="rec">THE TARGET</span></div>
+    <p>Three panels in the column, each answering one question: <b>Capture</b> — is the data healthy? <b>Suit</b> — is the hardware ready? <b>Posture</b> — what's the stance right now? The 3D takes the rest.</p>
+    <div class="states scroll"><div class="cap">LIVE · CONNECTED · 9 OF 13 ONLINE · NOT RECORDING</div><div class="frame"><div class="app">
+      <div class="rail"><img src="syntrak-horizontal.png" alt="Syntrak">
+        <div class="rh">SUIT</div><div class="ri"><b>●</b>Connect</div><div class="ri on"><b>◐</b>Live</div><div class="ri"><b>◎</b>Calibrate</div><div class="ri warn"><b>◫</b>Sensors<span class="v">9/13</span></div><div class="ri"><b>∿</b>Graphs</div>
+        <div class="rh">RECORDINGS</div><div class="ri"><b>▤</b>SD card<span class="v">14</span></div>
+        <div class="rh">APP</div><div class="ri"><b>≡</b>Log</div><div class="rsp"></div><div class="ri"><b>⚙</b>Settings</div></div>
+      <div class="top"><span class="crumb">Suit<span class="crs">›</span><b>Live</b></span><span class="grow"></span><span class="chip"><span class="g">●</span> Suit · connected</span></div>
+      <div class="place">
+        <div class="sub"><span class="tag warn">4 sensors offline</span><span class="tag">Calibrate on the watch</span><span class="tag">20.0 Hz</span><span class="btn sp">Sync time</span><span class="btn pri">● Start recording</span></div>
+        <div class="cols">
+          <div class="stage"><div class="over"><span class="seg2"><span class="on">Front</span><span>Side</span><span>Top</span><span>Free</span><span>Front + Side</span></span><span class="seg2"><span class="on">Skier</span><span>Skeleton</span><span>Both</span></span></div><div class="figure">3D skier</div><span class="foot">Suit frame 2516</span></div>
+          <div class="col">
+            <div class="fig"><div class="fh"><span class="no">CAPTURE</span><span class="ti">LIVE</span></div><div class="fb">
+              <div class="kv"><span>Angle packets</span><b>20.0 <small style="color:var(--faint)">/s</small></b></div>
+              <div class="kv"><span>IMU notifies</span><b>139 <small style="color:var(--faint)">/s</small></b></div>
+              <div class="kv"><span>Suit frame</span><b>2516</b></div>
+              <div class="kv"><span>Frames / packet</span><b class="warn">0.71</b></div></div>
+              <div class="ff"><span class="hint">Under 1 means the suit is dropping frames</span></div></div>
+            <div class="fig"><div class="fh"><span class="no">SUIT</span><span class="ti">GEN1</span></div><div class="fb">
+              <div class="tiles"><div><div class="bl">BATTERY</div><div class="big">100<small>%</small></div></div><div><div class="bl">ONLINE</div><div class="big warn">9<small>/13</small></div></div></div>
+              <hr class="hr"><div class="kv"><span>Firmware</span><b>SW_V1.0_202608</b></div><div class="kv"><span>Recording</span><b class="k">off</b></div></div></div>
+            <div class="fig" style="flex:none"><div class="fh"><span class="no">POSTURE</span><span class="ti">STANCE</span></div><div class="fb">
+              <div class="kv" style="font-size:13px"><span>Forward lean</span><b>12°</b></div>
+              <div class="kv" style="font-size:13px"><span>Knee bend</span><b class="k">· needs legs</b></div>
+              <div class="kv" style="font-size:13px"><span>Hip height</span><b class="k">· needs legs</b></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="note">
+      <div class="d"><h5>WHY EACH PANEL</h5><p><b>Capture</b> answers "is this recording worth anything?" — rate, frame, the drop signal. <b>Suit</b> answers "is the kit ready?". <b>Posture</b> is the one coaching read, honest about what legs-off can't give.</p></div>
+      <div class="d"><h5>WHAT CHANGED FROM BEFORE</h5><p>Stage is bigger. The fake joint trace is gone — graphs over time live on the <b>Graphs</b> tab where you pick and compare joints. Nothing in the column is decoration.</p></div>
+      <div class="d"><h5>SAME COLUMN WHILE RECORDING</h5><p>On record, the sub-bar button flips to <b>■ Stop</b>, Recording reads <b>on</b> with an elapsed timer, and a red dot sits on the stage. No layout jump.</p></div>
+    </div>
+  </section>
+
+  <!-- polish layer -->
+  <section class="idea">
+    <div class="ih"><span class="n">+</span><h2>The polish layer — applied to all eight tabs</h2></div>
+    <p>Most of "not up to standard" lives here, not in any one layout. Set once, held across every page. This is where <b>the tab switch</b> gets fixed too.</p>
+    <div class="demo">
+      <div class="d"><h6>ONE SPACING SCALE</h6><div class="scale"><i style="height:16%">4</i><i style="height:32%">8</i><i style="height:48%">12</i><i style="height:64%">16</i><i style="height:96%">24</i></div><p>Every gap and pad snaps to 4 / 8 / 12 / 16 / 24. Today's values drift (10, 14, 22…) — that's what reads as "off" even when you can't name it.</p></div>
+      <div class="d"><h6>DISCONNECTED = THE FIRST STATE</h6><div class="empty"><span class="ic">◐</span><b>No suit connected</b><small>Open Connect to pair over Bluetooth, then Live comes alive.</small></div><p>Live with no suit is a composed empty state with one action — not panels full of dashes.</p></div>
+      <div class="d"><h6>NUMBERS, ONE WAY</h6><div class="kv" style="font-size:14px"><span>Forward lean</span><b>12°</b></div><div class="kv" style="font-size:14px"><span>Angle packets</span><b>20.0 /s</b></div><div class="kv" style="font-size:14px"><span>Knee bend</span><b class="k">· needs legs</b></div><p>Tabular figures, unit as a quiet <code>small</code>, a real reason when a value is missing — never a bare dash.</p></div>
+      <div class="d"><h6>THE TAB SWITCH</h6><div style="display:flex; gap:6px; align-items:center; font-size:11.5px; color:var(--muted)"><span class="chip">Live</span><span style="color:var(--faint)">→</span><span class="chip" style="opacity:.4">Sensors</span></div><p>A 120ms opacity fade on the incoming page (Telos's <code>page-in</code>), rail highlight on the same curve — not a hard cut. Kept pages stay mounted, so the 3D never rebuilds.</p></div>
+      <div class="d"><h6>PANEL HEADER DISCIPLINE</h6><div class="fig" style="box-shadow:none"><div class="fh"><span class="no">CAPTURE</span><span class="ti">LIVE</span></div><div class="fb" style="padding-top:6px"><div class="kv"><span>Angle packets</span><b>20.0 /s</b></div></div></div><p>Every panel: small-caps title left, quiet meta right, 14px body padding. Identical on all tabs.</p></div>
+      <div class="d"><h6>COLOUR STAYS IN THE DATA</h6><div class="swatch"><i style="background:var(--est)">carve</i><i style="background:var(--dev)">dev</i><i style="background:var(--ok)">ok</i><i style="background:var(--warn)">warn</i><i style="background:var(--bad)">bad</i></div><p>Chrome stays Syntrak Blue + greys. Colour only means something on a value — warn battery, offline sensor, dropped frames. Telos's own rule.</p></div>
+    </div>
+  </section>
+
+  <div class="sum"><h2>Next</h2>
+    <p>If this Live frame is the bar, I build it for real on the Live page, then carry the <b>same three moves</b> to the other seven tabs: bigger primary view, a tight column of only-real-info panels, and the polish layer everywhere.</p>
+    <p><b>Open for your call:</b> keep <b>Frames / packet</b> on Live, or is it too deep for here and better left on Sensors? And the empty "no suit" state — compose it per page, or one shared screen? <b>Not built yet.</b></p>
+  </div>
+</div>
+</body>
+</html>
