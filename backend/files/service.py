@@ -29,7 +29,7 @@ class Files:
         self.send(select_packet(path))
 
     def save_remark(self, path: str, text: str):
-        self.send(remark_packet(path, text))
+        return self.send(remark_packet(path, text))   # the send's future: the server tells the app how it went
 
     def delete(self, path: str, is_dir: bool):
         self.send(delete_packet(path, is_dir))

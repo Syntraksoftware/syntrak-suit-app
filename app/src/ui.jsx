@@ -31,8 +31,13 @@ export function Big({ label, value, unit, tone, ...rest }) {
   );
 }
 
-export const Row = ({ k, children, tone }) => (
-  <div className="kv"><span>{k}</span><b className={tone}>{children ?? '·'}</b></div>
+export const Row = ({ k, children, tone, ...rest }) => (
+  <div className="kv" {...rest}><span>{k}</span><b className={tone}>{children ?? '·'}</b></div>
+);
+
+/** The page has nothing to show yet: one line on why, one way forward. */
+export const Empty = ({ glyph, title, children, action }) => (
+  <div className="blank"><span className="ic">{glyph}</span><b>{title}</b><small>{children}</small>{action}</div>
 );
 
 /** Sensor ids that reported recently, from the backend's sensors message. */

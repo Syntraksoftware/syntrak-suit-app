@@ -11,6 +11,8 @@ import time
 from backend.ble.sensors import SensorData, SENSOR_ID_MIN, SENSOR_ID_MAX
 
 ONLINE_S = 2.0          # a sensor counts as online if it reported within this many seconds
+RECONNECT_TRIES = 10    # after an unasked-for drop, try this many times, RECONNECT_S apart (server.py)
+RECONNECT_S = 3.0
 
 
 def classify(line: str) -> str:
@@ -54,6 +56,8 @@ class Hub:
         self._address = None
         self._device = None
         self._recording = False
+        self._expect_drop = False   # the next disconnect was asked for (Disconnect, or connecting elsewhere)
+        self.lost = None            # an unasked-for disconnect: {address, name, recording, attempt, tries, gave_up}
         self._reset_suit()
 
     def _reset_suit(self):
@@ -112,10 +116,34 @@ class Hub:
         self._devices[address] = name
 
     def set_connected(self, address):
+        if address is None and self._address is not None and not self._expect_drop:
+            name = (self._device or {}).get("name") or self._devices.get(self._address, self._address)
+            self.lost = {"address": self._address, "name": name, "recording": self._recording,
+                         "attempt": 0, "tries": RECONNECT_TRIES, "gave_up": False}
+        if address is None:
+            self._expect_drop = False
+        else:
+            self.lost = None
         self._address = address
         if address is None:
             self._device, self._recording = None, False
             self._reset_suit()
+
+    # ---- reconnecting after a drop the person didn't ask for (server.py runs the attempts)
+    def user_took_over(self):
+        """Disconnect, connect or scan from the app: a drop that follows is expected, and stop retrying."""
+        self._expect_drop = self._address is not None
+        self.lost = None
+
+    def reconnect_attempt(self, n: int):
+        self.lost["attempt"] = n
+
+    def give_up(self):
+        self.lost["gave_up"] = True
+
+    def retry(self):
+        """Try again after giving up: a fresh round of attempts for the same suit."""
+        self.lost = {**self.lost, "attempt": 0, "gave_up": False}
 
     def set_device(self, hw: str, fw: str, name: str, battery: int):
         self._device = {"hw": hw, "fw": fw, "name": name, "battery": max(0, min(100, battery))}
@@ -127,7 +155,7 @@ class Hub:
         return {"type": "state", "scanning": self._scanning,
                 "devices": [{"address": a, "name": n} for a, n in self._devices.items()],
                 "connected": self._address is not None, "address": self._address,
-                "device": self._device, "recording": self._recording}
+                "device": self._device, "recording": self._recording, "lost": self.lost and dict(self.lost)}
 
     def log(self, line: str) -> dict:
         return {"type": "log", "source": classify(line), "line": self._plain(line)}   # classify the raw words

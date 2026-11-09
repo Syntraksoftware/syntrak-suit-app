@@ -1,22 +1,63 @@
 // Live: the skier follows the suit. Sub-bar: suit status and the record / sync commands.
-// Right: posture figures (5 Hz) and the suit. The 3D stage runs at display rate on its own.
-import { useState } from 'react';
+// The stage takes the room; one tight column answers three questions: is the capture healthy (Capture),
+// is the kit ready (Suit), what is the stance (Posture). Figures refresh at 5 Hz; the 3D runs on its own.
+import { useEffect, useRef, useState } from 'react';
 import Stage from '../stage/Stage.jsx';
 import { useSuit, send } from '../useSuit.js';
+import { go } from '../shell/useRoute.js';
 import { posture } from '../posture.js';
-import { Fig, Tag, Seg, Big, Row, onlineSet } from '../ui.jsx';
+import { Fig, Tag, Seg, Big, Row, Empty, onlineSet } from '../ui.jsx';
 
 const VIEWS = [['front', 'Front'], ['side', 'Side'], ['top', 'Top'], ['free', 'Free'], ['split', 'Front + Side']];
 const SHOWS = [['skin', 'Skier'], ['bones', 'Skeleton'], ['both', 'Both']];
-const fmt = (v) => (v == null ? null : Math.round(v));
+const deg = (v) => (v == null ? null : `${Math.round(v)}°`);
+const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const unit = (u) => <small className="u">{u}</small>;
+const LOW_BATTERY = 20;
+const typing = (e) => e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
 
-export default function Live() {
-  const { state, sensors, pose } = useSuit((s) => s);
+/** What's wrong before a recording starts: legs missing and a flat battery are found after, not before. */
+export function preRecord(off, battery) {
+  const why = [];
+  if (off) why.push(`${off} sensor${off > 1 ? 's are' : ' is'} off`);
+  if (battery != null && battery < LOW_BATTERY) why.push(`the battery is at ${battery}%`);
+  return why.length ? `${why.join(' and ').replace(/^./, (c) => c.toUpperCase())}.` : null;
+}
+
+export default function Live({ active = true }) {
+  const { up, state, sensors, pose } = useSuit((s) => s);
   const [view, setView] = useState('front'), [show, setShow] = useState('skin');
   const on = !!state?.connected, online = onlineSet(sensors), off = 13 - online.size;
   const p = on && pose ? posture(pose.cur.bones, online) : { kneeL: null, kneeR: null, lean: null, hipCm: null };
   const legsOff = [4, 5, 6, 7].some((sid) => !online.has(sid));
-  const dev = state?.device, rec = !!state?.recording;
+  const dev = state?.device, rec = !!state?.recording, link = sensors?.link, fpp = link?.frames_per_packet;
+  // the suit doesn't send elapsed time: the host starts the clock when it sees recording turn on
+  const since = useRef(null);
+  if (rec && since.current == null) since.current = Date.now();
+  if (!rec) since.current = null;
+  const legs = (v) => (legsOff ? '· needs legs' : v);
+  // Start recording asks first when something's off; Stop never asks
+  const [ask, setAsk] = useState(null);
+  const record = (sure = false) => {
+    if (!on) return;
+    const why = rec || sure ? null : preRecord(sensors ? off : 0, dev?.battery);
+    if (why) return setAsk(why);
+    setAsk(null);
+    send({ cmd: 'record', on: !rec });
+  };
+  useEffect(() => { if (!on) setAsk(null); }, [on]);
+  const keys = useRef(null);
+  keys.current = (e) => {
+    if (typing(e)) return;
+    if (e.key === 'Escape' && ask) setAsk(null);
+    else if ((e.key === 'r' || e.key === 'R') && !ask) { e.preventDefault(); record(); }
+  };
+  useEffect(() => {
+    if (!active) return undefined;               // kept-alive but hidden: R belongs to the tab on screen
+    const onKey = (e) => keys.current(e);
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [active]);
   return (
     <div className="page live">
       <div className="sub">
@@ -24,42 +65,75 @@ export default function Live() {
           <>
             <Tag tone={off ? 'warn' : 'ok'}>{off ? `${off} sensors offline` : 'All 13 online'}</Tag>
             <Tag>Calibrate on the watch</Tag>
-            <Tag>{`${sensors.link.angle_hz.toFixed(1)} Hz`}</Tag>
+            <Tag>{`${link.angle_hz.toFixed(1)} Hz`}</Tag>
           </>
         )}
         <span className="grow" />
-        <button type="button" disabled={!on} onClick={() => send({ cmd: 'sync_time' })}>Sync time</button>
-        <button type="button" className="primary" disabled={!on} onClick={() => send({ cmd: 'record', on: !rec })}>
-          {rec ? '■ Stop recording' : '● Start recording'}
-        </button>
+        {ask ? (
+          <span className="ask" role="alert">
+            <b>{ask}</b><span className="hint">Record anyway?</span>
+            <button type="button" onClick={() => setAsk(null)}>Cancel</button>
+            <button type="button" className="primary" onClick={() => record(true)}>Record anyway</button>
+          </span>
+        ) : (
+          <>
+            <button type="button" disabled={!on} onClick={() => send({ cmd: 'sync_time' })}>Sync time</button>
+            <button type="button" className="primary" disabled={!on} onClick={() => record()}>
+              {rec ? '■ Stop recording' : '● Start recording'}<kbd className="key">R</kbd>
+            </button>
+          </>
+        )}
       </div>
-      <div className="live-ws pad">
+      <div className={`live-ws pad${on ? '' : ' off'}`}>
         <div className="live-stage">
           <Stage view={view} show={show} />
-          <div className="over">
-            <Seg options={VIEWS} value={view} onChange={setView} />
-            <Seg options={SHOWS} value={show} onChange={setShow} />
+          {on && (
+            <div className="over">
+              <Seg options={VIEWS} value={view} onChange={setView} />
+              <Seg options={SHOWS} value={show} onChange={setShow} />
+            </div>
+          )}
+          {!on && (
+            <div className="live-empty">
+              <Empty glyph="◐" title={up ? 'No suit connected' : 'Backend not running'}
+                action={<button type="button" className="primary" onClick={() => go('connect')}>Open Connect</button>}>
+                {up ? 'Pair the suit over Bluetooth on Connect, then the skier follows it here.' : 'Start the backend, then pair the suit on Connect.'}
+              </Empty>
+            </div>
+          )}
+          {on && (
+            <span className="foot">
+              {rec && <b className="rec">● REC {clock(Date.now() - since.current)}</b>}
+              {pose?.cur?.frame != null && `Suit frame ${pose.cur.frame}`}
+            </span>
+          )}
+        </div>
+        {on && (
+          <div className="live-side">
+            <Fig no="CAPTURE" ti="LIVE" foot={fpp != null && fpp < 0.9 ? <span className="hint">Below 1: packets repeat suit frames</span> : null}>
+              <Row k="Angle packets">{link ? <>{link.angle_hz.toFixed(1)}{unit('/s')}</> : null}</Row>
+              <Row k="IMU notifies">{link ? <>{Math.round(link.imu_hz)}{unit('/s')}</> : null}</Row>
+              <Row k="Suit frame">{link?.frame ?? null}</Row>
+              <Row k="Frames / packet" tone={fpp != null && fpp < 0.9 ? 'warn' : undefined}>{fpp != null ? fpp.toFixed(2) : null}</Row>
+            </Fig>
+            <Fig no="SUIT" ti={dev ? 'GEN1' : ''}>
+              <div className="tiles">
+                <Big label="BATTERY" value={dev?.battery} unit="%" tone={dev?.battery < 20 ? 'bad' : undefined} />
+                <Big label="ONLINE" value={sensors ? online.size : null} unit="/13" tone={off ? 'warn' : undefined} />
+              </div>
+              <hr className="rule" />
+              <Row k="Firmware">{dev?.fw}</Row>
+              <Row k="Recording" tone={rec ? 'warn' : 'k'}>{rec ? 'on' : 'off'}</Row>
+            </Fig>
+            <Fig no="POSTURE" ti="STANCE">
+              <Row k="Forward lean" data-fig="lean">{deg(p.lean)}</Row>
+              <Row k="Knee bend L · R" data-fig="knee" tone={legsOff ? 'k' : undefined}>
+                {legs(p.kneeL == null && p.kneeR == null ? null : `${deg(p.kneeL) ?? '·'} · ${deg(p.kneeR) ?? '·'}`)}
+              </Row>
+              <Row k="Hip height" data-fig="hip" tone={legsOff ? 'k' : undefined}>{legs(p.hipCm == null ? null : <>{Math.round(p.hipCm)}{unit('cm')}</>)}</Row>
+            </Fig>
           </div>
-          {pose?.cur?.frame != null && <span className="foot">{`Suit frame ${pose.cur.frame}`}</span>}
-        </div>
-        <div className="live-side">
-          <Fig no="POSTURE" ti="SKIING STANCE" foot={on && legsOff ? <span className="hint">Knees and hip height need S4–S7 (legs)</span> : null}>
-            <div className="tiles">
-              <Big label="KNEE BEND L" value={fmt(p.kneeL)} unit="°" data-fig="kneeL" />
-              <Big label="KNEE BEND R" value={fmt(p.kneeR)} unit="°" data-fig="kneeR" />
-              <Big label="HIP HEIGHT" value={fmt(p.hipCm)} unit="cm" data-fig="hipCm" />
-              <Big label="FORWARD LEAN" value={fmt(p.lean)} unit="°" data-fig="lean" />
-            </div>
-          </Fig>
-          <Fig no="SUIT" ti={dev ? 'GEN1' : ''}>
-            <div className="tiles">
-              <Big label="BATTERY" value={on ? dev?.battery : null} unit="%" tone={dev?.battery < 20 ? 'bad' : undefined} />
-              <Big label="ONLINE" value={on && sensors ? online.size : null} unit="/13" tone={on && off ? 'warn' : undefined} />
-            </div>
-            <Row k="Firmware">{on ? dev?.fw : null}</Row>
-            <Row k="Recording" tone={rec ? 'warn' : 'k'}>{on ? (rec ? 'on' : 'off') : null}</Row>
-          </Fig>
-        </div>
+        )}
       </div>
     </div>
   );

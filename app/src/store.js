@@ -5,10 +5,18 @@ export const HISTORY_S = 60;
 
 export const initial = () => ({
   up: false, state: null, sensors: null, pose: null, log: [], history: {},
-  files: {}, remark: null, downloads: null,
+  files: {}, remark: null, downloads: null, notices: [],
 });
 
 const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {} });
+
+// Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
+const NOTICES_MAX = 3;
+function notify(s, tone, text) {
+  const id = (s.notices.at(-1)?.id ?? 0) + 1;
+  return { ...s, notices: [...s.notices, { id, tone, text }].slice(-NOTICES_MAX) };
+}
+const fileName = (remote) => remote.split('/').pop();
 
 export function reduce(s, m) {
   switch (m.type) {
@@ -41,8 +49,22 @@ export function reduce(s, m) {
       return { ...s, files: { ...s.files, [m.path]: m.items } };
     case 'remark':
       return { ...s, remark: { path: m.path, text: m.text } };
-    case 'downloads':
-      return { ...s, downloads: m };
+    case 'downloads': {
+      // tasks only ever get appended (a retry is a new task), so the same index is the same download
+      if (!s.downloads) return { ...s, downloads: m };      // first sight (app just opened): old downloads aren't news
+      const before = s.downloads.tasks ?? [];
+      let next = { ...s, downloads: m };
+      (m.tasks ?? []).forEach((t, i) => {
+        if (before[i] && before[i].status === t.status) return;
+        if (t.status === 'completed') next = notify(next, 'ok', `Saved ${fileName(t.remote)}`);
+        if (t.status === 'failed') next = notify(next, 'bad', `Download failed: ${fileName(t.remote)}`);
+      });
+      return next;
+    }
+    case 'notice':
+      return notify(s, m.tone === 'bad' ? 'bad' : 'ok', m.text);
+    case 'dismiss':
+      return { ...s, notices: s.notices.filter((n) => n.id !== m.id) };
     default:
       return s;
   }

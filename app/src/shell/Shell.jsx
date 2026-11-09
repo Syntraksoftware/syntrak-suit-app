@@ -3,8 +3,9 @@ import { ROUTES, crumb } from './routes.js';
 import { go } from './useRoute.js';
 
 function Item({ r, on }) {
+  const n = ROUTES.indexOf(r) + 1;   // its number key (App.jsx tabKey)
   return (
-    <button type="button" className={`ri${on ? ' on' : ''}`} onClick={() => go(r.key)}>
+    <button type="button" className={`ri${on ? ' on' : ''}`} title={`${r.label} · press ${n}`} onClick={() => go(r.key)}>
       <b>{r.glyph}</b><span>{r.label}</span>
     </button>
   );

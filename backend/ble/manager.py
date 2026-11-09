@@ -150,15 +150,18 @@ class BleManager(QObject):
         finally:
             self.sig_scan_finished.emit()
 
-    async def send_command(self, data: bytes, cmdinfo: str):
+    async def send_command(self, data: bytes, cmdinfo: str) -> bool:
+        """True once the suit acknowledged the write (the app tells the person); False if it didn't go."""
         if self.client is None or not self.client.is_connected:
-            return
+            return False
         try:
             # 命令特征只声明 'write'(带应答)。response=False 在 Windows 能用，
             # 但 macOS CoreBluetooth 会静默丢弃 → 文件列表/录制/对时全无反应。
             await self.client.write_gatt_char(self.WRITE_CHAR_UUID, data, response=True)
+            return True
         except Exception as e:
             self.sig_log.emit(f"{cmdinfo} command send failed: {str(e)}")
+            return False
 
     def _on_notify_real(self, sender, data: bytes):
         """chr_real 通道notify回调，先重组再解析数据包"""

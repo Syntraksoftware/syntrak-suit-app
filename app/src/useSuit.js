@@ -37,6 +37,8 @@ export function useSuit(select = (s) => s) {
 }
 export const getPose = () => store.pose;
 export const send = (cmd) => (start(), link.send(cmd));
+/** App-side changes to the store (dismissing a toast), through the same reducer as backend messages. */
+export function dispatch(m) { store = reduce(store, m); flush(); }
 
 // tests: swap the store contents and notify views
 export function __setStore(s) { store = s; flush(); }

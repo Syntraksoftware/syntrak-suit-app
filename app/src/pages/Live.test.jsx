@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import Live from './Live.jsx';
+import Live, { preRecord } from './Live.jsx';
 import { __setStore, send } from '../useSuit.js';
 import { initial } from '../store.js';
 
@@ -24,26 +24,80 @@ describe('Live', () => {
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
     expect(screen.getByText('Not connected')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Start recording/ }).disabled).toBe(true);
+    // one composed empty state with a way forward, not panels of dots
+    expect(screen.getByText('No suit connected')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open Connect' })).toBeTruthy();
+    expect(screen.queryByText('CAPTURE')).toBeNull();
   });
 
-  it("today's suit: legs off, posture says why, lean still shown", async () => {
+  it("today's suit: legs off, posture says why, lean still shown, capture health from the link", async () => {
     const { container } = render(<Live />);
     await act(async () => __setStore(connected));
     expect(screen.getByText('6 sensors offline')).toBeTruthy();
     expect(screen.getByText('Calibrate on the watch')).toBeTruthy();
     expect(screen.getByText('20.0 Hz')).toBeTruthy();
-    expect(screen.getByText('Knees and hip height need S4–S7 (legs)')).toBeTruthy();
-    const fig = (label) => container.querySelector(`[data-fig="${label}"] .big`).textContent;
-    expect(fig('kneeL')).toMatch(/^·/);
-    expect(fig('lean')).toMatch(/^0/);
+    const fig = (label) => container.querySelector(`[data-fig="${label}"] b`).textContent;
+    expect(fig('knee')).toBe('· needs legs');
+    expect(fig('hip')).toBe('· needs legs');
+    expect(fig('lean')).toMatch(/^0°/);
     expect(screen.getByText('SW_V1.0_202608')).toBeTruthy();
+    expect(screen.getByText('139')).toBeTruthy();
+    expect(screen.getByText('0.71').className).toBe('warn');
+    expect(screen.getByText('Below 1: packets repeat suit frames')).toBeTruthy();
   });
 
-  it('record and sync time send their commands; view switch reaches the stage', async () => {
-    const { container } = render(<Live />);
+  it('recording: button flips to Stop and the stage shows a running clock', async () => {
+    render(<Live />);
+    await act(async () => __setStore({ ...connected, state: { ...connected.state, recording: true } }));
+    expect(screen.getByRole('button', { name: /Stop recording/ })).toBeTruthy();
+    expect(screen.getByText(/● REC 0:0\d/)).toBeTruthy();
+  });
+
+  it('starting with sensors off asks first; Record anyway records, Cancel and Escape do not', async () => {
+    send.mockClear();
+    render(<Live />);
     await act(async () => __setStore(connected));
     fireEvent.click(screen.getByRole('button', { name: /Start recording/ }));
+    expect(screen.getByText('6 sensors are off.')).toBeTruthy();
+    expect(send).not.toHaveBeenCalledWith({ cmd: 'record', on: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(screen.getByText('6 sensors are off.')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText('6 sensors are off.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Start recording/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record anyway' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'record', on: true });
+  });
+
+  it('all 13 on and charged: R records straight away, but not while typing or when the tab is hidden', async () => {
+    send.mockClear();
+    const all = { ...connected, sensors: sensorsMsg([...Array(13)].map((_, i) => i + 1)) };
+    const { rerender } = render(<Live />);
+    await act(async () => __setStore(all));
+    const box = document.createElement('input');
+    document.body.appendChild(box);
+    fireEvent.keyDown(box, { key: 'r' });
+    expect(send).not.toHaveBeenCalled();
+    rerender(<Live active={false} />);
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(send).not.toHaveBeenCalled();
+    rerender(<Live active />);
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(send).toHaveBeenCalledWith({ cmd: 'record', on: true });
+    box.remove();
+  });
+
+  it('pre-record check wording', () => {
+    expect(preRecord(0, 80)).toBeNull();
+    expect(preRecord(1, 80)).toBe('1 sensor is off.');
+    expect(preRecord(4, 12)).toBe('4 sensors are off and the battery is at 12%.');
+    expect(preRecord(0, 19)).toBe('The battery is at 19%.');
+  });
+
+  it('sync time sends its command; view switch reaches the stage', async () => {
+    const { container } = render(<Live />);
+    await act(async () => __setStore(connected));
     fireEvent.click(screen.getByRole('button', { name: 'Sync time' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'sync_time' });
     fireEvent.click(screen.getByRole('button', { name: 'Side' }));
