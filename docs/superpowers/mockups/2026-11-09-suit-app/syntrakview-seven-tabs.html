@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SyntrakView · the other seven tabs</title>
+<title>SyntrakView · as built</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root { --bg:#f7f6f7; --panel:#fff; --sunken:#f1f2f6; --line:rgba(19,24,64,.08); --line-strong:rgba(19,24,64,.16); --text:#131840; --muted:#5b6078; --faint:#9a9eb0; --ink:#131840; --est:#2673f2; --dev:#fa8c1a; --flat:#b3b8c2; --est-bg:#dde9fd; --dev-bg:#feead6; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --sel:#f3f6fd; --shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.05); }
@@ -77,198 +77,65 @@ code { font-size:11.5px; background:var(--sunken); padding:0 4px; border-radius:
 .legendrow { display:flex; flex-wrap:wrap; gap:16px; padding:0 24px 14px; font-size:12px; color:var(--muted); }
 .map { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:8px 20px; padding:4px 24px 18px; font-size:12.5px; color:var(--muted); } .map b { color:var(--text); margin-right:4px; }
 @media (max-width:860px) { .cmp { grid-template-columns:1fr; } .pc { grid-template-columns:1fr; } }
+
+.shots { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; padding:0 24px 16px; }
+.shots.one { grid-template-columns:minmax(0,1fr); max-width:900px; }
+.cap.new { color:var(--ok); }
+.weak li:before { content:'· '; color:var(--warn); font-weight:700; }
+.open { background:#fff; border-radius:12px; padding:22px 24px; margin-bottom:26px; } .open h2 { font-size:16px; margin-bottom:10px; }
+.open ol { padding-left:20px; color:var(--muted); display:grid; gap:6px; max-width:960px; } .open b { color:var(--text); }
+@media (max-width:860px) { .shots { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>SyntrakView · the other seven tabs</h1>
-  <p class="lead">Live set the bar. Each tab here is checked against the same three rules: <b>the main thing gets the room</b>, <b>a panel stays only if it answers a question you'd ask on that tab</b>, and the <b>polish layer</b> (one spacing scale, one empty card, numbers written one way). On the left is a real screenshot taken a few minutes ago. On the right is the proposal. They're numbered so you can answer like "1, 2, 4 yes; 3 no".</p>
+  <h1>SyntrakView · the suit app as built</h1>
+  <p class="lead">Updated 9 Nov 2026, branch <code>feat/suit-app</code> at 2e6491f. Every “now” picture is a real screenshot of the app at 1440 × 860, with a suit connected and only 7 of 13 straps on (legs off): the hardest real state. “Before” is the same tab this morning. The original proposal is kept in <code>syntrakview-seven-tabs-proposal.html</code>.</p>
 
-  <!-- 1 Connect -->
   <section class="idea">
-    <div class="ih"><span class="n">01</span><h2>Connect — once connected, one clear card and "Go to Live"</h2><span class="rec">BIGGEST WIN</span></div>
-    <p>Today, after you connect, three columns still show the search: one suit in a mostly empty list, five ticked steps, and a channel table. The bottom half of the screen is empty. Once you're connected, the only question is <b>"is it this suit, and is it OK?"</b> So: one card for the connected suit with the next step on it, and the steps, channels and Mac note folded under <b>Connection details</b>. Before you connect, the scan list is the main thing and the steps show progress live, as they do today.</p>
-    <div class="cmp">
-      <div><div class="cap">NOW · CONNECTED</div><img class="shot" src="now-connect.png" alt="Connect today"></div>
-      <div><div class="cap new">PROPOSED · CONNECTED</div><div class="frame"><div class="app">
-        <div class="rail" data-on="Connect"></div>
-        <div class="top"><span class="crumb">Suit › <b>Connect</b></span><span class="grow"></span><span class="chip"><span class="g">●</span> Suit · connected</span></div>
-        <div class="place">
-          <div class="sub"><span class="tag ok">Connected</span><span class="tag">macOS · CoreBluetooth</span><span class="btn sp">Scan again</span></div>
-          <div class="cols" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
-            <div class="col"><div class="fig"><div class="fh"><span class="no">CONNECTED</span><span class="ti">GEN1</span></div><div class="fb">
-              <div class="suitrow"><div style="flex:1"><b>Syntrak_G1_1001</b><span>57F7BFCA-3AE8-99FF-CEF1-331CEB71BDC5</span></div><span class="tag ok">Connected</span></div>
-              <div class="tiles" style="margin-top:10px"><div><div class="bl">BATTERY</div><div class="big">54<small>%</small></div></div><div><div class="bl">SENSORS</div><div class="big">13<small>/13</small></div></div><div><div class="bl">LINK</div><div class="big">20.1<small>/s</small></div></div></div>
-              <div style="display:flex; gap:6px; margin-top:12px"><span class="btn pri lg">Go to Live ›</span><span class="btn lg">Calibrate</span><span class="btn lg" style="margin-left:auto">Disconnect</span></div></div>
-              <div class="disc"><span>▸ Connection details · 5 of 5 steps · 4 channels</span><span>Mac link note</span></div></div>
-              <div class="fig"><div class="fh"><span class="no">THIS SUIT</span></div><div class="fb">
-                <div class="kv"><span>Hardware</span><b>HW_V0.1</b></div><div class="kv"><span>Firmware</span><b>SW_V1.0_202608</b></div><div class="kv"><span>Recording</span><b class="k">off</b></div></div></div></div>
-            <div class="fig"><div class="fh"><span class="no">ON THE SD CARD</span><span class="ti">NEWEST FIRST</span></div><div class="fb">
-              <div class="trow sel"><span>▸ 6 Nov 2026</span><span class="k">8 recordings</span></div>
-              <div class="trow"><span>▸ 5 Nov 2026</span><span class="k">3 recordings</span></div>
-              <div class="trow"><span>▸ 4 Nov 2026</span><span class="k">5 recordings</span></div>
-              <div class="trow"><span>▸ 11 Jun 2041</span><span class="tag warn" style="margin-left:auto">clock wasn't synced</span></div>
-              <div class="hint" style="margin-top:6px">Folders as listed on 6 Nov; counts are placeholders.</div></div>
-              <div class="ff"><span style="color:var(--text); font-weight:600">Open SD card ›</span><span style="margin-left:auto">14 folders</span></div></div>
-          </div>
-        </div></div></div></div>
-    </div>
-    <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>Removes the empty bottom half and the list that only ever holds one suit</li><li>Says what to do next (Live or Calibrate) instead of just a status</li><li>The steps still show live while connecting, which is when they help</li></ul></div>
-      <div><h5>WATCH OUT</h5><ul class="con"><li>Channels and the Mac note are for debugging. They move under Connection details but stay there, so they can still be found</li><li>The SD panel needs the root folder listed as soon as the suit connects (one <code>list_dir</code>, the same call the SD tab makes). It's a small file-channel request on connect</li><li>The folder names drawn here are placeholders: I couldn't list the real card while doing this</li></ul></div></div>
+    <div class="ih"><span class="n">00</span><h2>Live — the stage takes the room, one column of real figures</h2></div>
+    <div class="shots one"><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-live.png" alt="Live — the stage takes the room, one column of real figures, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>Capture (packet rates, suit frame, frames per packet), Suit and Posture: each answers one question</li><li>No suit: one card with Open Connect, not panels of dots</li><li>R records; with sensors off or the battery under 20% it asks first; a REC clock on the stage</li><li>Lost suit: a banner on every tab, red if it was recording; reconnects 10 times, 3 s apart</li></ul></div><div><h5>STILL WEAK</h5><ul class="weak"><li>In this shot the suit is lying on the desk, so the skier lies on the ground and Forward lean reads 152°. True data, odd picture</li><li>After a drop mid-recording, the REC clock restarts from the reconnect (one-line fix ready)</li></ul></div></div>
   </section>
-
-  <!-- 2 Graphs -->
   <section class="idea">
-    <div class="ih"><span class="n">02</span><h2>Graphs — one row of chips, three cards across, six sensors without scrolling</h2></div>
-    <p>Today the group switch and 13 chips do the same job, and the chips wrap onto two rows. The cards are two across and tall, so only four fit on a laptop screen. Proposal: the chips go on one line next to the group switch. Cards go three across on a wide window with shorter traces, so all six arm sensors fit at once. The axis stays ±180°: a flat line on a still suit is the truth, not a bug.</p>
-    <div class="cmp">
-      <div><div class="cap">NOW · ARMS</div><img class="shot" src="now-graphs.png" alt="Graphs today"></div>
-      <div><div class="cap new">PROPOSED · ARMS</div><div class="frame"><div class="app">
-        <div class="rail" data-on="Graphs"></div>
-        <div class="top"><span class="crumb">Suit › <b>Graphs</b></span><span class="grow"></span><span class="chip"><span class="g">●</span> Suit · connected</span></div>
-        <div class="place">
-          <div class="sub"><span class="seg2"><span>All</span><span>Trunk</span><span class="on">Arms</span><span>Legs</span></span><span class="chip2">+ S1</span><span class="chip2">+ S2–S7</span><span class="seg2" style="margin-left:auto"><span class="on">Y</span><span class="on">X</span><span class="on">Z</span></span><span class="seg2"><span class="on">10 s</span><span>30 s</span><span>60 s</span></span><span class="btn">Pause</span></div>
-          <div class="cols" style="grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:1fr">
-            <div class="fig"><div class="fh"><span class="no">S8 · L SHOULDER</span><span class="ti">10 S</span></div><div class="fb" style="display:flex; flex-direction:column"><div class="trace"><i style="top:12%; background:var(--flat)"></i><i style="top:62%; background:var(--dev)"></i><i style="top:80%; background:var(--est)"></i></div><div class="legend"><span><i style="background:var(--est)"></i>Y −114.7°</span><span><i style="background:var(--dev)"></i>X −46.0°</span><span><i style="background:var(--flat)"></i>Z 138.6°</span></div></div></div>
-            <div class="fig"><div class="fh"><span class="no">S9 · R SHOULDER</span><span class="ti">10 S</span></div><div class="fb" style="display:flex; flex-direction:column"><div class="trace"><i style="top:10%; background:var(--flat)"></i><i style="top:28%; background:var(--dev)"></i><i style="top:92%; background:var(--est)"></i></div><div class="legend"><span><i style="background:var(--est)"></i>Y −157.1°</span><span><i style="background:var(--dev)"></i>X 75.8°</span><span><i style="background:var(--flat)"></i>Z 147.3°</span></div></div></div>
-            <div class="fig"><div class="fh"><span class="no">S10 · L UPPER ARM</span><span class="ti">10 S</span></div><div class="fb" style="display:flex; flex-direction:column"><div class="trace"><i style="top:48%; background:var(--est)"></i><i style="top:68%; background:var(--dev)"></i><i style="top:72%; background:var(--flat)"></i></div><div class="legend"><span><i style="background:var(--est)"></i>Y 7.3°</span><span><i style="background:var(--dev)"></i>X −61.2°</span><span><i style="background:var(--flat)"></i>Z −79.0°</span></div></div></div>
-            <div class="fig"><div class="fh"><span class="no">S11 · R UPPER ARM</span><span class="ti">10 S</span></div><div class="fb" style="display:flex; flex-direction:column"><div class="trace"><i style="top:30%; background:var(--est)"></i><i style="top:34%; background:var(--dev)"></i><i style="top:42%; background:var(--flat)"></i></div><div class="legend"><span><i style="background:var(--est)"></i>Y 71.2°</span><span><i style="background:var(--dev)"></i>X 57.3°</span><span><i style="background:var(--flat)"></i>Z 28.7°</span></div></div></div>
-            <div class="fig"><div class="fh"><span class="no">S12 · L FOREARM</span><span class="ti">10 S</span></div><div class="fb" style="display:flex; flex-direction:column"><div class="trace"><i style="top:22%; background:var(--est)"></i></div><div class="legend"><span>Y / X / Z live values</span></div></div></div>
-            <div class="fig"><div class="fh"><span class="no">S13 · R FOREARM</span><span class="ti">10 S</span></div><div class="fb" style="display:flex; flex-direction:column"><div class="trace"><i style="top:6%; background:var(--est)"></i></div><div class="legend"><span>Y / X / Z live values</span></div></div></div>
-          </div>
-        </div></div></div></div>
-    </div>
-    <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>A whole group on one screen, so you can compare left and right side by side</li><li>One way to pick sensors, not two</li></ul></div>
-      <div><h5>WATCH OUT</h5><ul class="con"><li>Shorter traces show less vertical detail. If you need more, the 30 s and 60 s windows still work, or we can add a "focus one card" mode later</li><li>To check, not decided: S9 and S11 start with a vertical spike (top right of the screenshot). It looks like a wrap jump on the first sample, so I'll look at <code>trace.js</code> before building</li></ul></div></div>
+    <div class="ih"><span class="n">01</span><h2>Connect — once connected: the suit, the straps and the SD card</h2></div>
+    <div class="shots"><div><div class="cap">BEFORE</div><img class="shot" src="now-connect.png" alt="Connect — once connected: the suit, the straps and the SD card, before"></div><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-connect.png" alt="Connect — once connected: the suit, the straps and the SD card, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>One CONNECTED card with Battery, Sensors, Link and Go to Live ›</li><li>Steps, channels and the Mac note folded under Connection details</li><li>New SENSORS panel: all 13 straps, sending / slow / off</li><li>ON THE SD CARD lists every folder, newest first</li></ul></div><div><h5>STILL WEAK</h5><ul class="weak"><li>On a short window the left column scrolls inside itself, so the Sensors footer can sit below the fold</li></ul></div></div>
   </section>
-
-  <!-- 3 Calibrate -->
   <section class="idea">
-    <div class="ih"><span class="n">03</span><h2>Calibrate — the two poses get the room, sensors only speak up when one is off</h2></div>
-    <p>Today the pose figures are small inside tall cards, and the fourth column lists all 13 sensors as "sending", which is 13 rows that say nothing new. Proposal: drop the fourth column. The sub-bar tag already says "13 of 13 sending", and when one is off, the steps panel names it ("S6 L shin is off"). The two poses take that width and the camera frames them closer.</p>
-    <div class="cmp">
-      <div><div class="cap">NOW</div><img class="shot" src="now-calibrate.png" alt="Calibrate today"></div>
-      <div><div class="cap new">PROPOSED · S6 OFF</div><div class="frame"><div class="app">
-        <div class="rail" data-on="Calibrate"></div>
-        <div class="top"><span class="crumb">Suit › <b>Calibrate</b></span><span class="grow"></span><span class="chip"><span class="g">●</span> Suit · connected</span></div>
-        <div class="place">
-          <div class="sub"><span class="tag warn">12 of 13 sending</span><span class="tag">Calibration runs on the watch</span></div>
-          <div class="cols" style="grid-template-columns:150px minmax(0,1fr) minmax(0,1fr)">
-            <div class="fig"><div class="fh"><span class="no">STEPS</span></div><div class="fb">
-              <div class="stp"><i>1</i><div><b>Put on all 13 sensors</b><p style="color:var(--warn)">S6 L shin is off. Switch it on.</p></div></div>
-              <div class="stp todo"><i>2</i><div><b>Start on the watch</b><p>Follow the poses while it runs.</p></div></div>
-              <div class="stp todo"><i>3</i><div><b>T-pose</b><p>Hold still 3 s.</p></div></div>
-              <div class="stp todo"><i>4</i><div><b>Arms forward</b><p>Hold still 3 s.</p></div></div>
-              <div class="stp todo"><i>5</i><div><b>Squat on Live</b><p>Knees should match.</p></div></div></div>
-              <div class="ff" style="background:var(--dev-bg); color:#8a4a0a">The watch runs it; the app never marks it done.</div></div>
-            <div class="fig"><div class="fh"><span class="no">POSE 1</span><span class="ti">T-POSE</span></div><div class="fb center"><div class="fig3d" style="width:62%; height:88%">T-pose,<br>framed close</div></div><div class="ff"><span>Arms out, level · drag to turn</span><b style="margin-left:auto; color:var(--text)">hold 3 s</b></div></div>
-            <div class="fig"><div class="fh"><span class="no">POSE 2</span><span class="ti">ARMS FORWARD</span></div><div class="fb center"><div class="fig3d" style="width:62%; height:88%">Arms forward,<br>framed close</div></div><div class="ff"><span>Arms in front, level · drag to turn</span><b style="margin-left:auto; color:var(--text)">hold 3 s</b></div></div>
-          </div>
-        </div></div></div></div>
-    </div>
-    <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>The poses are what you copy, so they should be big</li><li>A problem sensor gets named in the step you're on, which beats spotting one grey dot in 13 rows</li></ul></div>
-      <div><h5>WATCH OUT</h5><ul class="con"><li>Framing closer means changing the camera in <code>poses.js</code> <code>staticFigure</code>. It's shared with nothing else, but it needs a look on a small window</li><li>The full 13-sensor list is still one click away on Sensors</li></ul></div></div>
+    <div class="ih"><span class="n">02</span><h2>Graphs — one control row, cards fill the height</h2></div>
+    <div class="shots"><div><div class="cap">BEFORE</div><img class="shot" src="now-graphs.png" alt="Graphs — one control row, cards fill the height, before"></div><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-graphs.png" alt="Graphs — one control row, cards fill the height, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>S1–S13 chips in the sub-bar next to All / Trunk / Arms / Legs, on one line</li><li>Cards three across at 1440, sharing the height; past two rows the grid scrolls</li><li>The vertical tick at the start of each trace is gone: a burst of messages at page load keeps one point</li></ul></div><div><h5>STILL WEAK</h5><ul class="weak"><li>Flat lines on a still suit are the truth, but a still suit makes the tab look empty</li></ul></div></div>
   </section>
-
-  <!-- 4 Sensors -->
   <section class="idea">
-    <div class="ih"><span class="n">04</span><h2>Sensors — the Link panel now lives on Live, so the picked sensor gets the column</h2><span class="sm">SMALL</span></div>
-    <p>Sensors is already the strongest tab: the figure with leader lines is the main thing. Only one part fails the rule: the <b>Link</b> panel is now an exact copy of Live's Capture. Proposal: remove it, and show the picked sensor's Y / X / Z as three big figures, so the column answers "what is this sensor doing right now?".</p>
-    <div class="cmp">
-      <div><div class="cap">NOW</div><img class="shot" src="now-sensors.png" alt="Sensors today"></div>
-      <div><div class="cap new">PROPOSED · RIGHT COLUMN ONLY CHANGES</div><div class="frame"><div class="app">
-        <div class="rail" data-on="Sensors"></div>
-        <div class="top"><span class="crumb">Suit › <b>Sensors</b></span><span class="grow"></span><span class="chip"><span class="g">●</span> Suit · connected</span></div>
-        <div class="place">
-          <div class="sub"><span class="tag ok">13 of 13 sending</span><span class="tag">Calibrate on the watch</span></div>
-          <div class="cols" style="grid-template-columns:minmax(0,1fr) 170px">
-            <div class="fig"><div class="fh"><span class="no">SUIT</span><span class="ti">13 OF 13 SENDING</span></div><div class="fb center"><div class="fig3d" style="width:30%; height:90%">Same figure<br>and labels<br>as today</div></div></div>
-            <div class="col">
-              <div class="fig"><div class="fh"><span class="no">S10 · L UPPER ARM</span><span class="ti">NOW</span></div><div class="fb">
-                <div class="tiles"><div><div class="bl" style="color:var(--est)">Y</div><div class="big" style="font-size:15px">18.1°</div></div><div><div class="bl" style="color:var(--dev)">X</div><div class="big" style="font-size:15px">−67.1°</div></div><div><div class="bl">Z</div><div class="big" style="font-size:15px">−91.5°</div></div></div>
-                <div style="margin-top:8px"><div class="kv"><span>State</span><b>moving · 20/s</b></div><div class="kv"><span>Status byte</span><b>0x01</b></div></div></div>
-                <div class="ff"><span style="color:var(--text); font-weight:600">Open in Graphs ›</span></div></div>
-            </div>
-          </div>
-        </div></div></div></div>
-    </div>
-    <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>No figure is shown twice in the app</li><li>The live angles get read at a glance instead of from a small legend</li></ul></div>
-      <div><h5>WATCH OUT</h5><ul class="con"><li>Frames per packet then shows only on Live. If Leo wants it on Sensors while he walks around a sensor, say so and it stays</li></ul></div></div>
+    <div class="ih"><span class="n">03</span><h2>Calibrate — the poses get the room</h2></div>
+    <div class="shots"><div><div class="cap">BEFORE</div><img class="shot" src="now-calibrate.png" alt="Calibrate — the poses get the room, before"></div><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-calibrate.png" alt="Calibrate — the poses get the room, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>Fourth SENSORS column removed</li><li>Step 1 names the straps that are off (“6 sensors are off: S2, S3, S4, S5, S6, S7.”)</li><li>Figures framed closer and centred (an old camera bug fixed)</li><li>Never shows calibration as done: the suit doesn’t report it</li></ul></div><div><h5>STILL WEAK</h5><ul class="weak"><li>Figures fill the card width, not its height: the T-pose arm span sets the zoom</li></ul></div></div>
   </section>
-
-  <!-- 5 SD card -->
   <section class="idea">
-    <div class="ih"><span class="n">05</span><h2>SD card — without a suit, one empty card instead of three empty panels</h2><span class="sm">SMALL</span></div>
-    <p>With no suit, today's SD tab is three panels that each say "nothing" in grey, plus a disabled red Delete. It uses the same empty card as Live. Connected, the folder tree and downloads stay as they are. They were reworked last week, and I couldn't screenshot a connected SD card just now.</p>
-    <div class="cmp">
-      <div><div class="cap">NOW · NO SUIT</div><img class="shot" src="now-sd.png" alt="SD card today"></div>
-      <div><div class="cap new">PROPOSED · NO SUIT</div><div class="frame"><div class="app">
-        <div class="rail" data-on="SD card"></div>
-        <div class="top"><span class="crumb">Recordings › <b>SD card</b></span><span class="grow"></span><span class="chip">● Suit · not connected</span></div>
-        <div class="place">
-          <div class="sub"><span class="tag">/sdcard/Syntrak_records</span></div>
-          <div class="center"><div class="blank"><span class="ic">▤</span><b>The SD card is on the suit</b><small>Connect the suit to see its recordings and download them. Downloads you've started carry on.</small><span class="btn pri" style="margin-top:4px">Open Connect</span></div></div>
-        </div></div></div></div>
-    </div>
-    <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>Says why the tab is empty and how to fill it, in one place</li><li>Same card as Live, so the app feels like one thing</li></ul></div>
-      <div><h5>WATCH OUT</h5><ul class="con"><li>If downloads are still in the list while disconnected, they must stay visible. The card only replaces the tree, not the Downloads panel, in that case</li></ul></div></div>
+    <div class="ih"><span class="n">04</span><h2>Sensors — the picked sensor gets the column</h2></div>
+    <div class="shots"><div><div class="cap">BEFORE</div><img class="shot" src="now-sensors.png" alt="Sensors — the picked sensor gets the column, before"></div><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-sensors.png" alt="Sensors — the picked sensor gets the column, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>LINK panel removed (Live’s Capture shows it)</li><li>Picked sensor: Y / X / Z as three big figures, State, Status byte, Open in Graphs ›</li></ul></div><div><h5>STILL WEAK</h5><ul class="weak"><li><b>The side column is short again: empty below the picked sensor.</b> It needs a real second panel, or the figure card should take the width</li><li>At 1024 wide the 196px labels cover the figure (older than this work)</li></ul></div></div>
   </section>
-
-  <!-- 6 Log -->
   <section class="idea">
-    <div class="ih"><span class="n">06</span><h2>Log — two side panels become one, and the empty state says what will appear</h2><span class="sm">SMALL</span></div>
-    <p>Log mostly works, and it's a developer tab. Two small fixes: "Nothing here yet" in a huge white panel becomes the empty card, and the Debug log switch and the session counts merge into one <b>Session</b> panel, so the side column isn't two half-empty boxes.</p>
-    <div class="cmp">
-      <div><div class="cap">NOW · EMPTY</div><img class="shot" src="now-log.png" alt="Log today"></div>
-      <div><div class="cap new">PROPOSED · EMPTY</div><div class="frame"><div class="app">
-        <div class="rail" data-on="Log"></div>
-        <div class="top"><span class="crumb">App › <b>Log</b></span><span class="grow"></span><span class="chip">● Suit · not connected</span></div>
-        <div class="place">
-          <div class="sub"><span class="seg2"><span class="on">All</span><span>Suit</span><span>Files</span><span>Firmware</span><span>Errors</span><span>Debug</span></span><span class="btn sp">Pause</span><span class="btn">Clear</span><span class="btn">Export .txt</span></div>
-          <div class="cols" style="grid-template-columns:minmax(0,1fr) 160px">
-            <div class="fig"><div class="fh"><span class="no">SYSTEM LOG</span><span class="ti">LAST 2000 LINES</span></div><div class="fb center"><div class="blank" style="box-shadow:none"><span class="ic">≡</span><b>Nothing logged yet</b><small>Lines appear here as the backend and the suit talk: connects, files, firmware messages, errors.</small></div></div></div>
-            <div class="col"><div class="fig"><div class="fh"><span class="no">SESSION</span></div><div class="fb">
-              <div class="kv"><span>Lines</span><b>0</b></div><div class="kv"><span>Errors</span><b>0</b></div><div class="kv"><span>Firmware</span><b>0</b></div>
-              <div style="border-top:1px solid var(--line); margin:6px 0 4px"></div>
-              <div class="kv"><span>Debug log</span><b class="k">off</b></div><div class="hint">angle_log.txt + per-frame lines. Keep off unless tuning.</div></div></div></div>
-          </div>
-        </div></div></div></div>
-    </div>
-    <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>One tidy side panel instead of two</li><li>An empty log explains itself</li></ul></div>
-      <div><h5>WATCH OUT</h5><ul class="con"><li>Little gain for users. Do it with the polish pass, not on its own</li></ul></div></div>
+    <div class="ih"><span class="n">05</span><h2>SD card — the tree, and Downloads to the bottom</h2></div>
+    <div class="shots"><div><div class="cap">BEFORE</div><img class="shot" src="now-sd.png" alt="SD card — the tree, and Downloads to the bottom, before"></div><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-sd.png" alt="SD card — the tree, and Downloads to the bottom, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>No suit: one card, “The SD card is on the suit”, with Open Connect</li><li>Downloads runs to the bottom and scrolls its own list</li><li>Download progress (big %, Pause / Resume) unchanged, with a test guarding it</li></ul></div><div><h5>STILL WEAK</h5><ul class="weak"><li>With nothing downloaded, the tall Downloads panel is mostly white</li></ul></div></div>
   </section>
-
-  <!-- 7 Settings -->
   <section class="idea">
-    <div class="ih"><span class="n">07</span><h2>Settings — no blank bar, and About says "not connected" instead of dots</h2><span class="sm">SMALL</span></div>
-    <p>Settings has an empty white sub-bar across the top (it renders <code>&lt;div class="sub" /&gt;</code> with nothing in it), and About shows "·" for the suit and hardware when nothing is connected. Proposal: drop the bar, and write "Not connected". Show which folder downloads go to now, as well as the box to change it. The narrow column stays: settings read best narrow.</p>
-    <div class="cmp">
-      <div><div class="cap">NOW · NO SUIT</div><img class="shot" src="now-settings.png" alt="Settings today"></div>
-      <div><div class="cap new">PROPOSED · NO SUIT</div><div class="frame"><div class="app">
-        <div class="rail" data-on="Settings"></div>
-        <div class="top"><span class="crumb">App › <b>Settings</b></span><span class="grow"></span><span class="chip">● Suit · not connected</span></div>
-        <div class="place">
-          <div class="cols" style="grid-template-columns:minmax(0,300px); align-content:start">
-            <div class="fig"><div class="fh"><span class="no">DISPLAY</span></div><div class="fb"><div class="kv"><span>Angles</span><span class="seg2"><span class="on">Wrapped ±180°</span><span>Raw (suit)</span></span></div><div class="hint" style="margin-top:3px">The suit sends unwrapped angles (505° happens). Wrapped folds them into ±180° on Sensors and Graphs.</div></div></div>
-            <div class="fig"><div class="fh"><span class="no">DOWNLOADS</span></div><div class="fb"><div class="kv"><span>Saving to</span><b>~/Desktop/bvhdownload</b></div><div style="display:flex; gap:5px; margin-top:4px"><span class="btn" style="flex:1; color:var(--faint)">~/Desktop/bvhdownload</span><span class="btn">Change</span></div></div></div>
-            <div class="fig"><div class="fh"><span class="no">ABOUT</span></div><div class="fb"><div class="kv"><span>Suit</span><b class="k">Not connected</b></div><div class="kv"><span>Hardware</span><b class="k">Not connected</b></div><div class="kv"><span>Backend</span><b>ws://127.0.0.1:8765</b></div><div class="kv"><span>App</span><b>0.1.0</b></div></div></div>
-          </div>
-        </div></div></div></div>
-    </div>
-    <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>The blank bar is the clearest "unfinished" tell in the app</li><li>Every value either reads true or says why it's missing</li></ul></div>
-      <div><h5>WATCH OUT</h5><ul class="con"><li>Without the sub-bar, Settings' panels start higher than on other tabs. That's normal for a settings page, but it is a difference</li></ul></div></div>
+    <div class="ih"><span class="n">06</span><h2>Log — one Session panel</h2></div>
+    <div class="shots"><div><div class="cap">BEFORE</div><img class="shot" src="now-log.png" alt="Log — one Session panel, before"></div><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-log.png" alt="Log — one Session panel, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>Empty log: a “Nothing logged yet” card</li><li>Debug switch and session counts merged into one SESSION panel</li><li>The rail badges unseen errors in red</li></ul></div><div><h5>STILL WEAK</h5><p style="color:var(--muted);font-size:12.5px">Nothing found.</p></div></div>
   </section>
-
-  <!-- + -->
   <section class="idea">
-    <div class="ih"><span class="n">+</span><h2>Across every tab</h2></div>
-    <p><b>The rail shows trouble from anywhere:</b> when sensors are off, the Sensors item carries an orange "12/13" (drawn in the frames above), so you see it from any tab. <b>One empty card</b> (the one Live has now) on Live, SD card and Log. <b>One spacing scale</b> (4 / 8 / 12 / 16 / 24) in <code>suit.css</code>. Telos's own <code>ui.css</code> stays untouched, so it can still be synced from Telos.</p>
+    <div class="ih"><span class="n">07</span><h2>Settings — two columns and the shortcuts</h2></div>
+    <div class="shots"><div><div class="cap">BEFORE</div><img class="shot" src="now-settings.png" alt="Settings — two columns and the shortcuts, before"></div><div><div class="cap new">NOW · BUILT</div><img class="shot" src="built-settings.png" alt="Settings — two columns and the shortcuts, built"></div></div>
+    <div class="pc"><div><h5>WHAT CHANGED</h5><ul class="pro"><li>Empty sub-bar removed</li><li>About says “Not connected” instead of dots; the app version is shown</li><li>Downloads shows where files are saved now; the button reads Change</li><li>New SHORTCUTS panel: 1 – 8, R, Esc</li></ul></div><div><h5>STILL WEAK</h5><ul class="weak"><li>The bottom half is empty: four settings don’t fill a screen, and nothing worth adding was found</li></ul></div></div>
   </section>
-
-  <!-- rail status -->
+<!-- rail status -->
   <section class="idea" id="rail">
-    <div class="ih"><span class="n">08</span><h2>The rail tells you the suit's state: each icon is a live signal</h2><span class="rec">NEW</span></div>
-    <p>Today the rail glyphs are decoration and never change. Proposal: each item's icon shows <b>only what the app actually knows</b> about that part of the suit. Green means working, amber means needs you, red means recording or an error. A pulse means it's happening right now. When everything is fine and nothing is happening, the rail stays quiet and grey, so colour always means something. Five real moments below, left to right.</p>
+    <div class="ih"><span class="n">08</span><h2>The rail tells you the suit's state: each icon is a live signal</h2><span class="rec">BUILT</span></div>
+    <p>Each item's icon shows <b>only what the app actually knows</b> about that part of the suit. Green means working, amber means needs you, red means recording or an error. A pulse means it's happening right now. When everything is fine and nothing is happening, the rail stays quiet and grey, so colour always means something. Five real moments below, left to right.</p>
     <div class="rails">
       <div><div class="cap">A · NO SUIT</div><div class="rx">
         <div class="r"><i class="st off">○</i>Connect<em>Scan</em></div><div class="r"><i class="st off">◐</i>Live</div><div class="r"><i class="st off">◎</i>Calibrate</div><div class="r"><i class="st off">◫</i>Sensors</div><div class="r"><i class="st">∿</i>Graphs</div><div class="r"><i class="st">▤</i>SD card</div><div class="r"><i class="st">≡</i>Log</div></div></div>
@@ -296,12 +163,12 @@ code { font-size:11.5px; background:var(--sunken); padding:0 4px; border-radius:
     <div class="pc"><div><h5>WHY</h5><ul class="pro"><li>You can read the suit's state from the rail on any tab, without opening each one</li><li>Every colour comes from real data the app already has (connected, scanning, recording, sensors, downloads, log errors)</li><li>A pulse that follows the stream doubles as a "data still coming" check</li></ul></div>
       <div><h5>WATCH OUT</h5><ul class="con"><li>Calibrate can't go green until the firmware sets <code>CAL_VALID</code>. Worth asking Leo; once it does, it's a one-line change</li><li>Pulses must stop under "reduce motion", where a solid dot remains</li><li>Too many coloured items at once becomes noise. That's why healthy and idle stay grey</li></ul></div></div>
   </section>
-
-  <div class="sum"><h2>My pick</h2>
-    <p><b>Do 08 (the rail) first</b>: it's small, it touches every tab, and it makes the app feel alive straight away. <b>Then 01 Connect, 02 Graphs, 03 Calibrate</b>. Those three are where the empty space and repeated content really show. Then <b>04–07 together as one polish pass</b>, since each is small.</p>
-    <p>If you want to cut: <b>06 Log</b> gains the least. It's a developer tab and already works.</p>
-    <p><b>Not checked:</b> the connected SD card (the suit had dropped by the time I reached that tab), whether the pose camera in 03 frames well on a small window, and the trace spike in 02. Nothing is built.</p>
-  </div>
+  <div class="open"><h2>Open</h2><ol>
+    <li><b>The Sensors side column is short</b> after the duplicate Link panel was removed. Either a second real panel for the picked sensor, or let the figure card take the full width with the picked sensor inside it.</li>
+    <li><b>The REC clock after a reconnect</b> restarts from the reconnect instead of showing plain REC. A one-line backend fix is ready.</li>
+    <li><b>Not yet seen in the real app:</b> scrolling on a short window (the CSS is in; a screenshot can’t scroll) and a fresh Graphs page while the suit moves.</li>
+    <li><b>Branch:</b> not merged, not pushed.</li>
+  </ol></div>
 </div>
 <script>
 // one rail for every frame: the real SyntrakView routes
