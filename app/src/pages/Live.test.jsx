@@ -48,7 +48,7 @@ describe('Live', () => {
 
   it('recording: button flips to Stop and the stage shows a running clock', async () => {
     render(<Live />);
-    await act(async () => __setStore({ ...connected, state: { ...connected.state, recording: true } }));
+    await act(async () => __setStore({ ...connected, state: { ...connected.state, recording: true }, recSince: Date.now() }));
     expect(screen.getByRole('button', { name: /Stop recording/ })).toBeTruthy();
     expect(screen.getByText(/● REC 0:0\d/)).toBeTruthy();
   });

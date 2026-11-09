@@ -6,9 +6,10 @@ export const HISTORY_S = 60;
 export const initial = () => ({
   up: false, state: null, sensors: null, pose: null, log: [], history: {},
   files: {}, remark: null, downloads: null, notices: [],
+  recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
-const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {} });
+const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, recSince: null });
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
 const NOTICES_MAX = 3;
@@ -24,7 +25,9 @@ export function reduce(s, m) {
       // backend gone = suit gone too: keep the last state for the device list, but not "connected"
       return m.up ? { ...s, up: true } : { ...suitGone(s), up: false, state: s.state && { ...s.state, connected: false } };
     case 'state':
-      return m.connected ? { ...s, state: m } : { ...suitGone(s), state: m };
+      if (!m.connected) return { ...suitGone(s), state: m };
+      // the suit doesn't send elapsed time: the clock starts when we see recording turn on
+      return { ...s, state: m, recSince: m.recording ? (s.recSince ?? m._at ?? Date.now()) : null };
     case 'sensors':
       return { ...s, sensors: m };
     case 'pose': {
@@ -37,14 +40,17 @@ export function reduce(s, m) {
       return { ...s, pose: { cur: m, prev: s.pose?.cur ?? m, tCur: t, tPrev: s.pose?.tCur ?? t }, history };
     }
     case 'log': {
+      const errors = s.errors + (m.source === 'warn' ? 1 : 0);
       const last = s.log[s.log.length - 1];
       if (last && last.source === m.source && last.line === m.line) {   // same line again: count it on one row
-        return { ...s, log: [...s.log.slice(0, -1), { ...last, at: m._at, n: (last.n ?? 1) + 1 }] };
+        return { ...s, errors, log: [...s.log.slice(0, -1), { ...last, at: m._at, n: (last.n ?? 1) + 1 }] };
       }
       const log = s.log.length >= LOG_MAX ? s.log.slice(s.log.length - LOG_MAX + 1) : s.log.slice();
       log.push({ source: m.source, line: m.line, at: m._at });
-      return { ...s, log };
+      return { ...s, errors, log };
     }
+    case 'log_seen':
+      return { ...s, errorsSeen: s.errors };
     case 'files':
       return { ...s, files: { ...s.files, [m.path]: m.items } };
     case 'remark':

@@ -25,16 +25,12 @@ export function preRecord(off, battery) {
 }
 
 export default function Live({ active = true }) {
-  const { up, state, sensors, pose } = useSuit((s) => s);
+  const { up, state, sensors, pose, recSince } = useSuit((s) => s);   // recSince: the store's clock start, shared with the rail
   const [view, setView] = useState('front'), [show, setShow] = useState('skin');
   const on = !!state?.connected, online = onlineSet(sensors), off = 13 - online.size;
   const p = on && pose ? posture(pose.cur.bones, online) : { kneeL: null, kneeR: null, lean: null, hipCm: null };
   const legsOff = [4, 5, 6, 7].some((sid) => !online.has(sid));
   const dev = state?.device, rec = !!state?.recording, link = sensors?.link, fpp = link?.frames_per_packet;
-  // the suit doesn't send elapsed time: the host starts the clock when it sees recording turn on
-  const since = useRef(null);
-  if (rec && since.current == null) since.current = Date.now();
-  if (!rec) since.current = null;
   const legs = (v) => (legsOff ? '· needs legs' : v);
   // Start recording asks first when something's off; Stop never asks
   const [ask, setAsk] = useState(null);
@@ -103,7 +99,7 @@ export default function Live({ active = true }) {
           )}
           {on && (
             <span className="foot">
-              {rec && <b className="rec">● REC {clock(Date.now() - since.current)}</b>}
+              {rec && <b className="rec">● REC {clock(Date.now() - (recSince ?? Date.now()))}</b>}
               {pose?.cur?.frame != null && `Suit frame ${pose.cur.frame}`}
             </span>
           )}

@@ -183,3 +183,24 @@ button.sm { font-size: 11.5px; padding: 3px 9px; }
 .dl.completed .pct { color: var(--ok); } .dl.failed .pct, .dl.paused .pct { color: var(--warn); }
 .ask { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
 button.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
+/* Rail status: the glyph is a live signal (railStatus.js); the badge reuses Telos's .v slot */
+.rail .ri .v { margin-left: auto; font-style: normal; font-size: 10.5px; color: var(--faint); flex: none; font-variant-numeric: tabular-nums; }
+.rail .ri b { position: relative; }
+.rail .ri[data-tone="ok"] b, .rail .ri[data-tone="ok"] .v { color: var(--ok); }
+.rail .ri[data-tone="warn"] b, .rail .ri[data-tone="warn"] .v { color: var(--warn); }
+.rail .ri[data-tone="bad"] b, .rail .ri[data-tone="bad"] .v { color: var(--bad); }
+.rail .ri[data-tone="est"] b, .rail .ri[data-tone="est"] .v { color: var(--est); }
+.rail .ri[data-tone="off"] b { color: var(--line-strong); }
+.rail .ri[data-tone="off"] .v { color: var(--faint); }
+/* on the ink item: lighter mixes so each tone stays legible */
+.rail .ri.on .v { color: color-mix(in srgb, #fff 70%, transparent); }
+.rail .ri.on[data-tone="ok"] b, .rail .ri.on[data-tone="ok"] .v { color: color-mix(in srgb, var(--ok) 55%, #fff); }
+.rail .ri.on[data-tone="warn"] b, .rail .ri.on[data-tone="warn"] .v { color: color-mix(in srgb, var(--warn) 55%, #fff); }
+.rail .ri.on[data-tone="bad"] b, .rail .ri.on[data-tone="bad"] .v { color: color-mix(in srgb, var(--bad) 55%, #fff); }
+.rail .ri.on[data-tone="est"] b, .rail .ri.on[data-tone="est"] .v { color: color-mix(in srgb, var(--est) 55%, #fff); }
+.rail .ri.on[data-tone="off"] b { color: color-mix(in srgb, #fff 55%, transparent); }
+/* pulse: a ring that grows and fades from the glyph */
+.rail .ri b.pulse::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+  border: 1px solid currentColor; animation: rail-pulse 1.4s ease-out infinite; pointer-events: none; }
+@keyframes rail-pulse { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rail .ri b.pulse::after { animation: none; display: none; } }

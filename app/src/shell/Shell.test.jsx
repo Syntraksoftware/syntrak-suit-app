@@ -61,3 +61,18 @@ describe('topbar chip', () => {
     expect(container.querySelector('.top .chip .dot-on')).not.toBeNull();
   });
 });
+
+describe('rail status', () => {
+  it('shows the live signal on the item and in its label; opening Log clears the error badge', async () => {
+    location.hash = '#/live';
+    const { container } = render(<App />);
+    const sensors = { link: { angle_hz: 19.6 }, sensors: { 1: { online: true } } };
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: true }, sensors, errors: 2 }));
+    const item = (name) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+    expect(item('Live').getAttribute('aria-label')).toBe('Live, 20 Hz');
+    expect(item('Log').getAttribute('aria-label')).toBe('Log, 2 errors');
+    expect(item('Live').querySelector('b.pulse')).not.toBeNull();
+    await act(async () => { location.hash = '#/log'; dispatchEvent(new HashChangeEvent('hashchange')); });
+    await waitFor(() => expect(item('Log').getAttribute('aria-label')).toBe('Log'));
+  });
+});

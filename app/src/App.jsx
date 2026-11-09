@@ -88,6 +88,9 @@ export default function App() {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
+  // errors seen = errors counted while the Log tab is on screen
+  const errors = useSuit((s) => s.errors);
+  useEffect(() => { if (key === 'log') dispatch({ type: 'log_seen' }); }, [key, errors]);
   const open = visited.includes(key) ? visited : [...visited, key];
   return (
     <Shell route={key} chip={<Chip />}>

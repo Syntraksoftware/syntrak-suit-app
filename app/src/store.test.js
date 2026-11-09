@@ -75,3 +75,34 @@ describe('store', () => {
     expect(s.downloads.dir).toBe('/x');
   });
 });
+
+describe('store: recording clock and error count', () => {
+  const st = (o) => ({ type: 'state', connected: true, recording: false, ...o });
+  it('recSince starts at the state message time, holds while recording, clears on stop and on disconnect', () => {
+    let s = reduce(initial(), st({ recording: true, _at: 5000 }));
+    expect(s.recSince).toBe(5000);
+    s = reduce(s, st({ recording: true, _at: 9000 }));
+    expect(s.recSince).toBe(5000);
+    expect(reduce(s, st({ recording: false })).recSince).toBeNull();
+    expect(reduce(s, st({ connected: false, recording: true })).recSince).toBeNull();
+    expect(reduce(s, { type: 'link', up: false }).recSince).toBeNull();
+  });
+  it('recSince falls back to now without _at', () => {
+    const before = Date.now();
+    expect(reduce(initial(), st({ recording: true })).recSince).toBeGreaterThanOrEqual(before);
+  });
+  it('errors counts warn rows, repeats again; log_seen catches errorsSeen up', () => {
+    const log = (source, line) => ({ type: 'log', source, line, _at: 1 });
+    let s = reduce(initial(), log('suit', 'hi'));
+    expect(s.errors).toBe(0);
+    s = reduce(s, log('warn', 'bad'));
+    s = reduce(s, log('warn', 'bad'));        // folds into one row ×2, still counts
+    s = reduce(s, log('warn', 'worse'));
+    expect(s.log.filter((l) => l.source === 'warn')).toHaveLength(2);
+    expect(s.errors).toBe(3);
+    expect(s.errorsSeen).toBe(0);
+    s = reduce(s, { type: 'log_seen' });
+    expect(s.errorsSeen).toBe(3);
+    expect(reduce(s, log('warn', 'again')).errors - s.errorsSeen).toBe(1);
+  });
+});
