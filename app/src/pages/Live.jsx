@@ -44,7 +44,7 @@ export default function Live({ active = true }) {
   useEffect(() => { if (!on) setAsk(null); }, [on]);
   const keys = useRef(null);
   keys.current = (e) => {
-    if (typing(e)) return;
+    if (typing(e) || e.repeat) return;           // holding R sends one record command, not several
     if (e.key === 'Escape' && ask) setAsk(null);
     else if ((e.key === 'r' || e.key === 'R') && !ask) { e.preventDefault(); record(); }
   };
@@ -99,7 +99,7 @@ export default function Live({ active = true }) {
           )}
           {on && (
             <span className="foot">
-              {rec && <b className="rec">● REC {clock(Date.now() - (recSince ?? Date.now()))}</b>}
+              {rec && <b className="rec">{recSince == null ? '● REC' : `● REC ${clock(Date.now() - recSince)}`}</b>}
               {pose?.cur?.frame != null && `Suit frame ${pose.cur.frame}`}
             </span>
           )}

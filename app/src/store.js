@@ -10,7 +10,8 @@ export const initial = () => ({
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
-const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, recSince: null });
+// the SD listing and remark go too: the next suit (or this one, changed) is asked again
+const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, recSince: null, files: {}, remark: null });
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
 const NOTICES_MAX = 3;
@@ -27,8 +28,13 @@ export function reduce(s, m) {
       return m.up ? { ...s, up: true } : { ...suitGone(s), up: false, state: s.state && { ...s.state, connected: false } };
     case 'state':
       if (!m.connected) return { ...suitGone(s), state: m };
-      // the suit doesn't send elapsed time: the clock starts when we see recording turn on
-      return { ...s, state: m, recSince: m.recording ? (s.recSince ?? m._at ?? Date.now()) : null };
+    {
+      // the suit doesn't send elapsed time: the clock starts only when we see recording turn on, i.e. the last state
+      // was connected with the suit's info in (recording arrives with it) and not recording. Already recording at
+      // first sight, after a reload or a reconnect: recSince stays null and the app shows plain REC, no number.
+      const was = s.state, turnedOn = !!(was?.connected && was.device && !was.recording);
+      return { ...s, state: m, recSince: !m.recording ? null : s.recSince ?? (turnedOn ? m._at ?? Date.now() : null) };
+    }
     case 'sensors':
       return { ...s, sensors: m };
     case 'pose': {

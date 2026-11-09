@@ -37,6 +37,11 @@ describe('Calibrate', () => {
   it('step 1 names the sensors that are off', async () => {
     expect(await step1(all.filter((n) => n !== 6))).toBe('S6 L shin is off. Switch it on.');
   });
+  it('step 1 warns about nothing before the first sensors message', async () => {
+    const { container } = render(<Calibrate />);
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: true }, sensors: null }));
+    expect(container.querySelector('.stp p').textContent).not.toMatch(/off/);
+  });
   it('step 1 names two off together', async () => {
     expect(await step1(all.filter((n) => n !== 4 && n !== 6))).toBe('S4 L thigh and S6 L shin are off.');
   });

@@ -95,7 +95,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .slab b { display: block; font-size: 12.5px; font-weight: 600; } .slab span { font-size: 11px; color: var(--muted); }
 .slab.stale span { color: var(--warn); } .slab.off b, .slab.off span { color: var(--faint); }
 .slab:hover { border-color: var(--ink); background: var(--panel); } .slab.sel { border-color: var(--est); box-shadow: 0 0 0 1px var(--est); }
-.sens-side .tiles3 { margin: 0 0 12px; }
+.tiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.sens-side .tiles3 { margin: 0 0 12px; }   /* the side column: tiles first, rows under */
 .sens-side .bigfig .big { font-size: 20px; }
 .sens-side .bigfig[data-ax="Y"] .bl { color: var(--est); } .sens-side .bigfig[data-ax="X"] .bl { color: var(--dev); }
 .legend { display: flex; gap: 16px; font-size: 12px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -220,7 +221,6 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 .suitrow { display: flex; align-items: center; gap: 12px; }
 .suitrow .sx { flex: 1; min-width: 0; }
 .suitrow .sx b { display: block; } .suitrow .sx span { color: var(--muted); font-size: 12px; }
-.tiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .acts { display: flex; gap: 8px; margin-top: 16px; }
 .acts .right, .conn-sd .ff .right { margin-left: auto; }
 .disc { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }

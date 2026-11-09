@@ -23,7 +23,7 @@ export function railStatus(s, now = Date.now()) {
 
   if (!connected) { set('live', { tone: 'off' }); set('calibrate', { tone: 'off' }); set('sensors', { tone: 'off' }); }
   else {
-    if (state.recording) set('live', { tone: 'bad', pulse: true, glyph: '●', badge: `REC ${clock(now - (s.recSince ?? now))}` });
+    if (state.recording) set('live', { tone: 'bad', pulse: true, glyph: '●', badge: s.recSince == null ? 'REC' : `REC ${clock(now - s.recSince)}` });   // no start seen: no number
     else if (hz > 0) set('live', { tone: 'ok', pulse: true, glyph: '●', badge: `${Math.round(hz)} Hz` });
     else set('live', { tone: 'warn', badge: 'No data' });
     // calibration is never reported by the suit, so this item is never green

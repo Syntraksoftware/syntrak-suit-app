@@ -53,6 +53,22 @@ describe('Live', () => {
     expect(screen.getByText(/● REC 0:0\d/)).toBeTruthy();
   });
 
+  it('recording with no start seen (reload, reconnect): plain REC, no invented time', async () => {
+    const { container } = render(<Live />);
+    await act(async () => __setStore({ ...connected, state: { ...connected.state, recording: true }, recSince: null }));
+    expect(container.querySelector('.foot .rec').textContent).toBe('● REC');
+  });
+
+  it('holding R sends one record command, not one per key repeat', async () => {
+    send.mockClear();
+    render(<Live />);
+    await act(async () => __setStore({ ...connected, sensors: sensorsMsg([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) }));
+    fireEvent.keyDown(window, { key: 'r' });
+    fireEvent.keyDown(window, { key: 'r', repeat: true });
+    fireEvent.keyDown(window, { key: 'r', repeat: true });
+    expect(send.mock.calls.filter(([m]) => m.cmd === 'record')).toHaveLength(1);
+  });
+
   it('starting with sensors off asks first; Record anyway records, Cancel and Escape do not', async () => {
     send.mockClear();
     render(<Live />);

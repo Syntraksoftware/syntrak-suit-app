@@ -28,7 +28,8 @@ export default function Calibrate() {
   const { state, sensors } = useSuit((s) => s);
   const on = !!state?.connected, online = on ? onlineSet(sensors) : new Set();
   const allOn = online.size === 13;
-  const off = on ? [...Array(13)].map((_, i) => i + 1).filter((id) => !online.has(id)) : [];
+  // no sensors message yet: which are off is unknown, so no warning (as the rail)
+  const off = on && sensors ? [...Array(13)].map((_, i) => i + 1).filter((id) => !online.has(id)) : [];
   const lbl = (id) => `S${id} ${NAMES[id]}`;
   const warn = !off.length ? null : off.length === 1 ? `${lbl(off[0])} is off. Switch it on.`
     : off.length <= 3 ? `${off.slice(0, -1).map(lbl).join(', ')} and ${lbl(off[off.length - 1])} are off.`

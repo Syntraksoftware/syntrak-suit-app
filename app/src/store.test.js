@@ -77,9 +77,11 @@ describe('store', () => {
 });
 
 describe('store: recording clock and error count', () => {
-  const st = (o) => ({ type: 'state', connected: true, recording: false, ...o });
+  const dev = { name: 'Syntrak_G1_1001', battery: 80 };
+  const st = (o) => ({ type: 'state', connected: true, recording: false, device: dev, ...o });
+  const idle = () => reduce(initial(), st({}));       // connected, info in, not recording
   it('recSince starts at the state message time, holds while recording, clears on stop and on disconnect', () => {
-    let s = reduce(initial(), st({ recording: true, _at: 5000 }));
+    let s = reduce(idle(), st({ recording: true, _at: 5000 }));
     expect(s.recSince).toBe(5000);
     s = reduce(s, st({ recording: true, _at: 9000 }));
     expect(s.recSince).toBe(5000);
@@ -89,7 +91,32 @@ describe('store: recording clock and error count', () => {
   });
   it('recSince falls back to now without _at', () => {
     const before = Date.now();
-    expect(reduce(initial(), st({ recording: true })).recSince).toBeGreaterThanOrEqual(before);
+    expect(reduce(idle(), st({ recording: true })).recSince).toBeGreaterThanOrEqual(before);
+  });
+  it('recording already on at first sight (page reload): no clock, plain REC', () => {
+    let s = reduce(initial(), st({ recording: true, _at: 5000 }));
+    expect(s.recSince).toBeNull();
+    s = reduce(s, st({ recording: true, _at: 9000 }));
+    expect(s.recSince).toBeNull();
+  });
+  it('back from a drop mid-run: recording on right after the reconnect is not a start', () => {
+    let s = reduce(idle(), st({ recording: true, _at: 1000 }));
+    s = reduce(s, st({ connected: false, recording: false, device: null, lost: { recording: true } }));
+    s = reduce(s, st({ recording: false, device: null, _at: 60000 }));    // connected, info not in yet
+    s = reduce(s, st({ recording: true, _at: 60500 }));                   // the info packet: still recording
+    expect(s.recSince).toBeNull();
+    s = reduce(s, { type: 'link', up: false });
+    s = reduce(s, { type: 'link', up: true });
+    expect(reduce(s, st({ recording: true, _at: 70000 })).recSince).toBeNull();
+  });
+  it('the suit going clears the SD listing and remark, so the next connection asks again', () => {
+    let s = reduce(idle(), { type: 'files', path: '/sdcard/Syntrak_records', items: [{ name: 'a', type: 'dir' }] });
+    s = reduce(s, { type: 'remark', path: '/a.bvh', text: 'hi' });
+    for (const gone of [st({ connected: false }), { type: 'link', up: false }]) {
+      const t = reduce(s, gone);
+      expect(t.files).toEqual({});
+      expect(t.remark).toBeNull();
+    }
   });
   it('errors counts warn rows, repeats again; log_seen catches errorsSeen up', () => {
     const log = (source, line) => ({ type: 'log', source, line, _at: 1 });

@@ -59,10 +59,10 @@ describe('toasts', () => {
   it('show, then go by themselves', async () => {
     vi.useFakeTimers();
     render(<Toasts />);
-    await act(async () => __setStore(reduce(initial(), { type: 'notice', tone: 'ok', text: 'Clock synced' })));
-    expect(screen.getByText('Clock synced')).toBeTruthy();
+    await act(async () => __setStore(reduce(initial(), { type: 'notice', tone: 'ok', text: 'Clock sent to the suit' })));
+    expect(screen.getByText('Clock sent to the suit')).toBeTruthy();
     await act(async () => vi.advanceTimersByTime(4000));
-    expect(screen.queryByText('Clock synced')).toBeNull();
+    expect(screen.queryByText('Clock sent to the suit')).toBeNull();
     vi.useRealTimers();
   });
 });

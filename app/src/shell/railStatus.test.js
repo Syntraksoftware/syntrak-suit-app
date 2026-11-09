@@ -21,6 +21,8 @@ describe('railStatus', () => {
     expect(rs(base({ state: { connected: false } })).live.tone).toBe('off');
     const rec = base({ state: { connected: true, recording: true }, recSince: 1_000_000 });
     expect(rs(rec, 1_000_000 + 83_000).live).toMatchObject({ tone: 'bad', pulse: true, glyph: '●', badge: 'REC 1:23' });
+    // recording already on when the page first saw it: no start time, so no number
+    expect(rs(base({ state: { connected: true, recording: true }, recSince: null })).live).toMatchObject({ tone: 'bad', badge: 'REC' });
     expect(rs(base({ sensors: sens(13, 19.6) })).live).toMatchObject({ tone: 'ok', pulse: true, glyph: '●', badge: '20 Hz' });
     expect(rs(base({ sensors: sens(13, 0) })).live).toMatchObject({ tone: 'warn', badge: 'No data' });
     expect(rs(base({ sensors: null })).live).toMatchObject({ tone: 'warn', badge: 'No data' });
