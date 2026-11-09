@@ -1,5 +1,5 @@
 // Graphs: one trace card per chosen sensor (Y/X/Z over the last 10/30/60 s), drawn from the store's
-// history at 5 Hz. Choose sensors by chip or by group; offline sensors are dashed.
+// history at 5 Hz. Choose sensors by chip or by group (both in the sub-bar); offline sensors are dashed.
 import { useEffect, useRef, useState } from 'react';
 import { useSuit } from '../useSuit.js';
 import { NAMES, angleMode, wrap180 } from '../sensors.js';
@@ -49,20 +49,19 @@ export default function Graphs({ params }) {
     <div className="page graphs">
       <div className="sub">
         <Seg options={GROUP_OPTS} value={group} onChange={(g) => { setGroup(g); setChosen(new Set(GROUPS[g])); }} />
+        <span className="subchips">
+          {GROUPS.all.map((sid) => (
+            <button type="button" key={sid} title={`S${sid} ${NAMES[sid]}`} aria-label={`S${sid} ${NAMES[sid]}`} aria-pressed={chosen.has(sid)}
+              className={`chip2${chosen.has(sid) ? ' on' : ''}${online.has(sid) ? '' : ' off'}`} onClick={() => toggle(sid)}>{`S${sid}`}</button>
+          ))}
+        </span>
+        <span className="grow" />
         <span className="seg2">
           {AXES.map(([a], i) => <button type="button" key={a} className={axes[i] ? 'on' : ''} onClick={() => setAxes(axes.map((x, j) => (j === i ? !x : x)))}>{a}</button>)}
         </span>
         <Seg options={WINDOWS} value={win} onChange={setWin} />
-        <span className="grow" />
         {!on && <Tag tone="warn">Not connected</Tag>}
         <button type="button" onClick={() => setFrozen(frozen ? null : { history, now: pose?.tCur ?? 0 })}>{frozen ? 'Resume' : 'Pause'}</button>
-      </div>
-      <div className="chips">
-        {GROUPS.all.map((sid) => (
-          <button type="button" key={sid} className={`chip2${chosen.has(sid) ? ' on' : ''}${online.has(sid) ? '' : ' off'}`} onClick={() => toggle(sid)}>
-            <span className={`sd${online.has(sid) ? '' : ' off'}`} />{`S${sid} ${NAMES[sid]}`}
-          </button>
-        ))}
       </div>
       <div className="gridg">
         {[...chosen].sort((a, b) => a - b).map((sid) => {
