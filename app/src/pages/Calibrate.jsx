@@ -18,7 +18,7 @@ function PoseFigure({ kind, yaw }) {
   const el = useRef(null);
   useEffect(() => {
     let fig = null, gone = false;
-    skierCopy().then((sk) => { if (sk && !gone) fig = staticFigure(el.current, pose(sk, kind), { yaw, rotate: true }); });
+    skierCopy().then((sk) => { if (sk && !gone) fig = staticFigure(el.current, pose(sk, kind), { yaw, rotate: true, view: [1.85, 1.95] }); });
     return () => { gone = true; fig?.dispose(); };
   }, [kind, yaw]);
   return <div ref={el} className="posefig" />;

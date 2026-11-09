@@ -6,11 +6,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadSkier } from './character.js';
 
 const HEIGHT = 1.75;      // metres, head to sole
-const VIEW_H = 1.95, VIEW_W = 1.85;   // the still camera shows at least this much (m): the 1.75 m skier, and a T-pose's arm span (~1.7 m)
+const VIEW = [1.95, 2.05];   // [width, height] the still camera shows at least (m)
 
 /** Orthographic frustum size (m) for a w x h box: as close as fits both the height and the arm span. */
-export function frameSize(w, h) {
-  const H = Math.max(VIEW_H, (VIEW_W * h) / w);
+export function frameSize(w, h, [vw, vh] = VIEW) {
+  const H = Math.max(vh, (vw * h) / w);
   return { W: (H * w) / h, H };
 }
 
@@ -65,7 +65,7 @@ export function pose(sk, kind) {
 
 /** Draw `object` into `el` with a front camera (turned by `yaw`). onDraw(camera, w, h) after each draw.
  *  rotate: drag to turn, scroll to zoom, double-click to go back; it still draws only when something changes. */
-export function staticFigure(el, object, { yaw = 0, onDraw, rotate = false } = {}) {
+export function staticFigure(el, object, { yaw = 0, onDraw, rotate = false, view = VIEW } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(devicePixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -86,7 +86,7 @@ export function staticFigure(el, object, { yaw = 0, onDraw, rotate = false } = {
     const w = el.clientWidth, h = el.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    const { W, H } = frameSize(w, h);   // fit both: a T-pose is wider than tall
+    const { W, H } = frameSize(w, h, view);   // fit both: a T-pose is wider than tall
     Object.assign(camera, { left: -W / 2, right: W / 2, top: H / 2, bottom: -H / 2, near: 0.1, far: 20 });
     camera.updateProjectionMatrix();
     scene.updateMatrixWorld(true);

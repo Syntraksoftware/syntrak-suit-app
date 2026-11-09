@@ -50,8 +50,12 @@ describe('Calibrate', () => {
     expect(container.querySelectorAll('.srow').length).toBe(0);
   });
   it('frames a tall card by its width and a wide one by its height', () => {
-    const tall = frameSize(400, 600), wide = frameSize(900, 300);
+    const tall = frameSize(400, 600, [1.85, 1.95]), wide = frameSize(900, 300, [1.85, 1.95]);
     expect(tall.W).toBeCloseTo(1.85); expect(tall.H).toBeCloseTo(2.775);
     expect(wide.H).toBeCloseTo(1.95); expect(wide.W).toBeCloseTo(5.85);
+  });
+  it('keeps the looser default view for other pages', () => {
+    const d = frameSize(900, 300);
+    expect(d.H).toBeCloseTo(2.05); expect(frameSize(400, 600).H).toBeCloseTo(2.925);
   });
 });
