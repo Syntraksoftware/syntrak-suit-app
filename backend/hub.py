@@ -58,6 +58,7 @@ class Hub:
         self._recording = False
         self._expect_drop = False   # the next disconnect was asked for (Disconnect, or connecting elsewhere)
         self.lost = None            # an unasked-for disconnect: {address, name, recording, attempt, tries, gave_up}
+        self.rejoined_recording = False  # this connection ended a drop that happened mid-recording
         self._reset_suit()
 
     def _reset_suit(self):
@@ -123,6 +124,7 @@ class Hub:
         if address is None:
             self._expect_drop = False
         else:
+            self.rejoined_recording = bool(self.lost and self.lost["recording"])
             self.lost = None
         self._address = address
         if address is None:
@@ -130,9 +132,12 @@ class Hub:
             self._reset_suit()
 
     # ---- reconnecting after a drop the person didn't ask for (server.py runs the attempts)
-    def user_took_over(self):
-        """Disconnect, connect or scan from the app: a drop that follows is expected, and stop retrying."""
-        self._expect_drop = self._address is not None
+    def user_took_over(self, drops=False):
+        """Disconnect, connect, scan or Stop trying from the app: stop retrying. `drops`: the command ends the
+        current link (Disconnect, or Connect while connected), so the drop that follows is expected. A scan doesn't
+        drop the link, and arming here would make the next real drop look asked-for."""
+        if drops:
+            self._expect_drop = self._address is not None
         self.lost = None
 
     def reconnect_attempt(self, n: int):

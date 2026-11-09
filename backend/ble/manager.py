@@ -120,6 +120,14 @@ class BleManager(QObject):
             self.sig_connected.emit(address)
             self.sig_log.emit("Device connect success")
 
+        except asyncio.CancelledError:      # the person stopped this attempt: leave no half-open link behind
+            if self.client is client:
+                self.client = None          # first, so the disconnect callback doesn't report a drop
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
+            raise
         except Exception as e:
             self.sig_log.emit(f"Connection failed: {str(e)}")
             try:

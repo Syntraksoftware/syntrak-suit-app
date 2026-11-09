@@ -20,7 +20,8 @@ import log_util
 from backend.ble.commands import record_packet, sync_time_packet
 from backend.hub import RECONNECT_S
 
-AUTO_SYNC_S = 1.5   # after connecting, wait for the suit's info packet (it says whether it's recording)
+AUTO_SYNC_S = 5.0   # after connecting, wait up to this long for the suit's info packet (it says whether it's recording)
+AUTO_SYNC_POLL_S = 0.1
 
 
 def notice(tone: str, text: str) -> dict:
@@ -50,6 +51,8 @@ class Server:
         self.port = None
         self._server = None
         self._tasks = set()
+        self._reconnecting = None   # the one reconnect loop, so stopping it also stops an attempt in flight
+        self._auto_sync = None      # the clock set after a connect, dropped if the link goes first
 
     async def start(self, host: str = "127.0.0.1", port: int = 8765):
         self._server = await serve(self._handle, host, port, origins=ORIGINS)
@@ -76,14 +79,17 @@ class Server:
             msg = json.loads(raw)
             cmd = msg["cmd"]
             if cmd in ("scan", "connect", "disconnect"):
-                self.hub.user_took_over()               # stop any reconnecting; the drop that follows is asked for
+                address = msg["address"] if cmd == "connect" else None
+                # stop any reconnecting; Disconnect or Connect ends the current link, so that drop is asked for
+                self.hub.user_took_over(drops=cmd != "scan")
                 self.broadcast(self.hub.state())
+                stopping = self._stop_reconnecting()
             if cmd == "scan":
-                job = self.suit.start_scan()
+                job = self._after(stopping, self.suit.start_scan)
             elif cmd == "connect":
-                job = self.suit.connect_device(msg["address"])
+                job = self._after(stopping, lambda: self.suit.connect_device(address))
             elif cmd == "disconnect":
-                job = self.suit.disconnect()
+                job = self._after(stopping, self.suit.disconnect)
             elif cmd == "record":
                 on = bool(msg["on"])
                 job = self._told(self.suit.send_command(record_packet(on), "Record"),
@@ -91,13 +97,15 @@ class Server:
             elif cmd == "sync_time":
                 job = self.sync_time()
             elif cmd == "reconnect":
-                if self.hub.lost is None:
+                if self.hub.lost is None or self._retrying():
                     return
                 self.hub.retry()
-                job = self.reconnect()
+                self._start_reconnecting()
+                return
             elif cmd == "stop_reconnect":
                 self.hub.user_took_over()
                 self.broadcast(self.hub.state())
+                self._stop_reconnecting()
                 return
             elif cmd == "debug_log":
                 log_util.DEBUG_LOG = bool(msg["on"])
@@ -112,7 +120,7 @@ class Server:
                     return
                 if cmd != "save_remark" or not inspect.isawaitable(sent):
                     return
-                job = self._told(sent, ok="Remark saved on the suit", fail="Couldn't save the remark: the suit didn't answer")
+                job = self._told(sent, ok="Remark sent to the suit", fail="Couldn't save the remark: the suit didn't answer")
             else:
                 raise ValueError(cmd)
         except (ValueError, KeyError, TypeError) as e:     # JSONDecodeError is a ValueError
@@ -124,6 +132,14 @@ class Server:
         task = asyncio.ensure_future(job)
         self._tasks.add(task)                           # keep a reference until it finishes
         task.add_done_callback(self._tasks.discard)
+        return task
+
+    async def _after(self, stopping, start):
+        """Run the person's own scan/connect/disconnect once a cancelled reconnect attempt has unwound,
+        so two connect_device calls never overlap."""
+        if stopping is not None:
+            await asyncio.gather(stopping, return_exceptions=True)
+        await start()
 
     async def _told(self, job, ok=None, fail=None):
         """Await a suit write and tell the app how it went (ok text optional: silence when the UI shows it)."""
@@ -134,33 +150,68 @@ class Server:
             self.broadcast(notice("ok", ok))
 
     def sync_time(self, auto=False):
-        packet = sync_time_packet(int(time.time()), -time.timezone)
+        packet = sync_time_packet(int(time.time()), time.localtime().tm_gmtoff)   # tm_gmtoff counts daylight saving
         return self._told(self.suit.send_command(packet, "Time Sync"),
-                          ok="Suit clock set to this Mac" if auto else "Clock synced",
+                          ok="Sent this Mac's time to the suit" if auto else "Clock sent to the suit",
                           fail="Couldn't set the suit's clock. Press Sync time on Live")
 
     def on_connected(self):
-        """Just connected: set the suit's clock (recordings are filed by date), unless it's recording."""
+        """Just connected: set the suit's clock (recordings are filed by date), unless it's recording.
+        Back from a drop that happened mid-recording: never touch the clock. Otherwise wait for the suit's
+        info packet (the recording flag comes with it); without it we can't know, so don't sync."""
+        if self.hub.rejoined_recording:
+            return
+
         async def later():
-            await asyncio.sleep(AUTO_SYNC_S)
+            waited = 0.0
+            while self.hub.state()["device"] is None:
+                if waited >= AUTO_SYNC_S:
+                    return
+                await asyncio.sleep(AUTO_SYNC_POLL_S)
+                waited += AUTO_SYNC_POLL_S
+            await asyncio.sleep(AUTO_SYNC_POLL_S)       # the recording flag is a separate signal right after the info
             if self.hub.state()["connected"] and not self.hub.state()["recording"]:
                 await self.sync_time(auto=True)
-        self._spawn(later())
+        self._auto_sync = self._spawn(later())
 
     def on_dropped(self):
+        if self._auto_sync is not None:                 # a later connection gets its own check
+            self._auto_sync.cancel()
+            self._auto_sync = None
         if self.hub.lost is not None:
-            self._spawn(self.reconnect())
+            self._start_reconnecting()
+
+    # ---- the reconnect loop: at most one, cancelled when the person takes over
+    def _retrying(self) -> bool:
+        return self._reconnecting is not None and not self._reconnecting.done()
+
+    def _start_reconnecting(self):
+        if not self._retrying():
+            self._reconnecting = self._spawn(self.reconnect())
+
+    def _stop_reconnecting(self):
+        """Cancel the loop (and any connect attempt in flight); returns the task to wait on, or None."""
+        task, self._reconnecting = self._reconnecting, None
+        if task is None or task.done():
+            return None
+        task.cancel()
+        return task
 
     async def reconnect(self):
-        lost = self.hub.lost
-        for n in range(1, lost["tries"] + 1):
-            await asyncio.sleep(RECONNECT_S)
-            if self.hub.lost is not lost:               # back, or the person took over
-                return
-            self.hub.reconnect_attempt(n)
-            self.broadcast(self.hub.state())
-            await self.suit.connect_device(lost["address"])
-            if self.hub.lost is not lost:
-                return
-        self.hub.give_up()
-        self.broadcast(self.hub.state())
+        try:
+            for n in range(1, self.hub.lost["tries"] + 1):
+                await asyncio.sleep(RECONNECT_S)
+                if self.hub.lost is None:               # back
+                    return
+                self.hub.reconnect_attempt(n)
+                self.broadcast(self.hub.state())
+                try:
+                    await self.suit.connect_device(self.hub.lost["address"])
+                except Exception as e:                  # a failed attempt, not the end of the loop
+                    self.broadcast(self.hub.log(f"Reconnect attempt {n} failed: {e}"))
+                if self.hub.lost is None:
+                    return
+        finally:
+            if self.hub.lost is not None and not self.hub.lost["gave_up"]:   # out of tries, or the loop broke
+                self.hub.give_up()
+                self.broadcast(self.hub.state())

@@ -28,3 +28,36 @@ def test_old_firmware_packet_has_no_frame_cnt(qapp):
     pkt = bytes([0x01]) + len(payload).to_bytes(2, "little") + payload
     m._on_notify_real(None, bytes([0x03]) + len(pkt).to_bytes(2, "little") + (0).to_bytes(2, "little") + pkt)
     assert got and "frame_cnt" not in got[0]
+
+
+def test_a_cancelled_connect_leaves_no_half_open_link(qapp, monkeypatch):
+    """Stop trying / Disconnect cancel a reconnect attempt in flight: the half-made link is closed, no drop reported."""
+    import asyncio
+    import backend.ble.manager as mgr
+
+    class Client:
+        def __init__(self, address, disconnected_callback):
+            self.cb, self.is_connected, self.services = disconnected_callback, False, []
+            self.gate = asyncio.Event()
+
+        async def connect(self):
+            self.is_connected = True
+            await self.gate.wait()              # Bleak still working when the person says stop
+
+        async def disconnect(self):
+            self.is_connected = False
+            self.cb(self)
+    made = []
+    monkeypatch.setattr(mgr, "BleakClient", lambda *a, **k: made.append(Client(*a, **k)) or made[-1])
+    ble = mgr.BleManager()
+    drops = []
+    ble.sig_disconnected.connect(lambda: drops.append(1))
+
+    async def main():
+        task = asyncio.ensure_future(ble.connect_device("AA"))
+        while not made or not made[0].is_connected:
+            await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    asyncio.run(main())
+    assert not made[0].is_connected and ble.client is None and drops == []
