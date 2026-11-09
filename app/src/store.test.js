@@ -22,10 +22,10 @@ describe('store', () => {
 
   it(`history keeps ${HISTORY_S} s per sensor, raw values`, () => {
     let s = initial();
-    s = reduce(s, pose(0, 1, { 10: [505.5, 0, 0] }));
-    s = reduce(s, pose(HISTORY_S + 1, 2, { 10: [1, 2, 3] }));
+    s = reduce(s, pose(0, 600, { 10: [505.5, 0, 0] }));
+    s = reduce(s, pose(HISTORY_S + 1, 600 + 61 * 60, { 10: [1, 2, 3] }));
     expect(s.history['10']).toEqual([[HISTORY_S + 1, 1, 2, 3]]);   // the old point fell out
-    s = reduce(s, pose(HISTORY_S + 2, 3, { 10: [505.5, 0, 0] }));
+    s = reduce(s, pose(HISTORY_S + 2, 600 + 62 * 60, { 10: [505.5, 0, 0] }));
     expect(s.history['10'].at(-1)).toEqual([HISTORY_S + 2, 505.5, 0, 0]);   // not wrapped here
   });
 
@@ -104,5 +104,31 @@ describe('store: recording clock and error count', () => {
     s = reduce(s, { type: 'log_seen' });
     expect(s.errorsSeen).toBe(3);
     expect(reduce(s, log('warn', 'again')).errors - s.errorsSeen).toBe(1);
+  });
+
+  // Found with the live backend: the page's first messages are processed in one go (the page is still
+  // loading), so they share one receive time. History stamped by arrival drew every value of that first
+  // second on one x, a vertical tick at the start of each trace.
+  it('history is timed by the suit frame counter, so messages that arrive in a burst keep their spacing', () => {
+    let s = initial();
+    for (let k = 0; k < 8; k++) s = reduce(s, pose(5.0, 15331 + 3 * k, { 11: [k, k, 400 + k * 10] }));   // 8 samples, one receive time
+    s = reduce(s, pose(5.1, 15331 + 3 * 8 + 3, { 11: [8, 8, 480] }));                               // then live: one every 50 ms
+    const ts = s.history['11'].map((p) => p[0]);
+    expect(new Set(ts).size).toBe(9);                                  // no two samples on one x
+    for (let k = 1; k < ts.length - 1; k++) expect(ts[k] - ts[k - 1]).toBeCloseTo(0.05, 3);
+    expect(ts[7]).toBeCloseTo(5.0, 3);                                 // the burst ends at its receive time
+    expect(s.pose.tCur).toBe(5.1);                                     // pose still carries the receive time
+  });
+
+  it('without a frame counter (older firmware) history uses the receive time', () => {
+    let s = reduce(initial(), { type: 'pose', angles: { 1: [0, 0, 0] }, _t: 2 });
+    s = reduce(s, { type: 'pose', angles: { 1: [1, 0, 0] }, _t: 2.05 });
+    expect(s.history['1'].map((p) => p[0])).toEqual([2, 2.05]);
+  });
+
+  it('a suit counter that restarts re-anchors instead of drawing backwards', () => {
+    let s = reduce(initial(), pose(1, 6000, { 1: [0, 0, 0] }));
+    s = reduce(s, pose(1.05, 3, { 1: [1, 0, 0] }));
+    expect(s.history['1'].map((p) => p[0])).toEqual([1, 1.05]);
   });
 });

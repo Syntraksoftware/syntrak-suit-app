@@ -4,12 +4,28 @@ export const LOG_MAX = 2000;
 export const HISTORY_S = 60;
 
 export const initial = () => ({
-  up: false, state: null, sensors: null, pose: null, log: [], history: {},
+  up: false, state: null, sensors: null, pose: null, log: [], history: {}, clock: null,
   files: {}, remark: null, downloads: null, notices: [],
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
-const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, recSince: null });
+const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, clock: null, recSince: null });
+
+// History is timed by the suit's own frame counter (60 Hz), not by when the page got the message. Messages
+// that pile up (page loading, a busy moment) arrive in one go with the same receive time; stamped by arrival
+// they all land on one x and the trace draws a vertical line through every value in between.
+// clock.o = receive time minus frame time, kept at the fastest delivery seen (lowest = least delayed).
+const FRAME_HZ = 60, SNAP_S = 0.02, LAG_S = 1;
+function sampleClock(clock, t, frame) {
+  if (!Number.isFinite(frame)) return { clock: null, shift: 0, ht: t };    // older firmware sends no frame: arrival time
+  const f = frame / FRAME_HZ;
+  if (!clock || f < clock.f) return { clock: { o: t - f, f }, shift: 0, ht: t };   // first message, or the suit's counter restarted
+  const d = t - f - clock.o;
+  if (d > LAG_S) return { clock: { o: t - f, f }, shift: 0, ht: t };       // the stream stalled or drifted: new points land on now, old ones stay
+  const shift = d < -SNAP_S ? d : 0;                                       // a faster delivery: points stamped from a slower one move back
+  const o = clock.o + shift;
+  return { clock: { o, f }, shift, ht: f + o };
+}
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
 const NOTICES_MAX = 3;
@@ -32,12 +48,14 @@ export function reduce(s, m) {
       return { ...s, sensors: m };
     case 'pose': {
       const t = m._t ?? 0, history = { ...s.history };
+      const { clock, shift, ht } = sampleClock(s.clock, t, m.frame);
+      if (shift) for (const sid of Object.keys(history)) history[sid] = history[sid].map((p) => [p[0] + shift, p[1], p[2], p[3]]);
       for (const [sid, [y, x, z]] of Object.entries(m.angles ?? {})) {
-        const h = (history[sid] ?? []).filter(([tt]) => t - tt <= HISTORY_S);
-        h.push([t, y, x, z]);
+        const h = (history[sid] ?? []).filter(([tt]) => ht - tt <= HISTORY_S);
+        h.push([ht, y, x, z]);
         history[sid] = h;
       }
-      return { ...s, pose: { cur: m, prev: s.pose?.cur ?? m, tCur: t, tPrev: s.pose?.tCur ?? t }, history };
+      return { ...s, pose: { cur: m, prev: s.pose?.cur ?? m, tCur: t, tPrev: s.pose?.tCur ?? t }, history, clock };
     }
     case 'log': {
       const errors = s.errors + (m.source === 'warn' ? 1 : 0);
