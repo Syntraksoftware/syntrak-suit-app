@@ -6,7 +6,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadSkier } from './character.js';
 
 const HEIGHT = 1.75;      // metres, head to sole
-const VIEW_H = 2.05, VIEW_W = 1.95;   // the still camera shows at least this much (m)
+const VIEW_H = 1.95, VIEW_W = 1.85;   // the still camera shows at least this much (m): the 1.75 m skier, and a T-pose's arm span (~1.7 m)
+
+/** Orthographic frustum size (m) for a w x h box: as close as fits both the height and the arm span. */
+export function frameSize(w, h) {
+  const H = Math.max(VIEW_H, (VIEW_W * h) / w);
+  return { W: (H * w) / h, H };
+}
 
 /** Turn bone `name` (in world space) so the direction to `child` lies along `dir`. Parents may be rotated. */
 export function aimBone(bones, name, child, dir) {
@@ -80,7 +86,7 @@ export function staticFigure(el, object, { yaw = 0, onDraw, rotate = false } = {
     const w = el.clientWidth, h = el.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    const H = Math.max(VIEW_H, (VIEW_W * h) / w), W = (H * w) / h;   // fit both: a T-pose is wider than tall
+    const { W, H } = frameSize(w, h);   // fit both: a T-pose is wider than tall
     Object.assign(camera, { left: -W / 2, right: W / 2, top: H / 2, bottom: -H / 2, near: 0.1, far: 20 });
     camera.updateProjectionMatrix();
     scene.updateMatrixWorld(true);
@@ -93,6 +99,7 @@ export function staticFigure(el, object, { yaw = 0, onDraw, rotate = false } = {
     controls = new OrbitControls(camera, renderer.domElement);
     Object.assign(controls, { enablePan: false, minZoom: 0.6, maxZoom: 3, maxPolarAngle: Math.PI * 0.62 });
     controls.target.copy(target);
+    controls.update();   // the constructor already aimed the camera at the origin; aim it at the skier's middle
     controls.addEventListener('change', draw);
     renderer.domElement.addEventListener('dblclick', home);
     renderer.domElement.style.cursor = 'grab';

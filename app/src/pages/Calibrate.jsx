@@ -7,7 +7,7 @@ import { NAMES } from '../sensors.js';
 import { Fig, Tag, onlineSet } from '../ui.jsx';
 
 const STEPS = [
-  ['Put on all 13 sensors', 'Strap each one on and switch it on; the list on the right shows which are sending.'],
+  ['Put on all 13 sensors', 'Strap each one on and switch it on. The count above shows how many are sending.'],
   ['Start calibration on the watch', 'The watch runs the calibration; follow the poses below while it does.'],
   ['T-pose', 'Feet together, arms straight out to the sides, level with the shoulders. Hold still 3 s.'],
   ['Arms forward', 'Both arms straight out in front, level, palms in. Hold still 3 s.'],
@@ -28,6 +28,11 @@ export default function Calibrate() {
   const { state, sensors } = useSuit((s) => s);
   const on = !!state?.connected, online = on ? onlineSet(sensors) : new Set();
   const allOn = online.size === 13;
+  const off = on ? [...Array(13)].map((_, i) => i + 1).filter((id) => !online.has(id)) : [];
+  const lbl = (id) => `S${id} ${NAMES[id]}`;
+  const warn = !off.length ? null : off.length === 1 ? `${lbl(off[0])} is off. Switch it on.`
+    : off.length <= 3 ? `${off.slice(0, -1).map(lbl).join(', ')} and ${lbl(off[off.length - 1])} are off.`
+    : `${off.length} sensors are off: ${off.map((id) => `S${id}`).join(', ')}.`;
   const cls = (i) => (i === 0 ? (allOn ? 'done' : 'now') : i === 1 && allOn ? 'now' : 'todo');
   return (
     <div className="page">
@@ -40,7 +45,7 @@ export default function Calibrate() {
           foot={<span className="need" style={{ margin: 0, flex: 1 }}><b>On the watch:</b> calibration is started and finished there; the suit doesn't tell the app the result, so nothing here marks it done.</span>}>
           <div className="steps">
             {STEPS.map(([title, text], i) => (
-              <div key={title} className={`stp ${cls(i)}`}><i>{cls(i) === 'done' ? '✓' : i + 1}</i><div><b>{title}</b><p>{text}</p></div></div>
+              <div key={title} className={`stp ${cls(i)}`}><i>{cls(i) === 'done' ? '✓' : i + 1}</i><div><b>{title}</b><p style={i === 0 && warn ? { color: 'var(--warn)' } : undefined}>{i === 0 && warn ? warn : text}</p></div></div>
             ))}
           </div>
         </Fig>
@@ -52,12 +57,6 @@ export default function Calibrate() {
             <PoseFigure kind="forward" yaw={-0.75} />
           </Fig>
         </div>
-        <Fig no="SENSORS" ti="SENDING">
-          {[...Array(13)].map((_, i) => {
-            const sid = i + 1, ok = online.has(sid);
-            return <div key={sid} className={`srow${ok ? '' : ' off'}`}><span><span className={`sd${ok ? '' : ' off'}`} />{`S${sid} ${NAMES[sid]}`}</span><em>{ok ? 'sending' : 'off'}</em></div>;
-          })}
-        </Fig>
       </div>
     </div>
   );
