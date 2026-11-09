@@ -27,8 +27,12 @@ export function railStatus(s, now = Date.now()) {
     else if (hz > 0) set('live', { tone: 'ok', pulse: true, glyph: '●', badge: `${Math.round(hz)} Hz` });
     else set('live', { tone: 'warn', badge: 'No data' });
     // calibration is never reported by the suit, so this item is never green
-    if (off > 0) set('calibrate', { tone: 'warn', badge: `${off} off` });
-    set('sensors', off > 0 ? { tone: 'warn', badge: `${13 - off}/13` } : { badge: '13/13' });
+    // no sensors message yet: the count is unknown, so say nothing rather than invent one
+    if (!sensors) set('sensors', { badge: '·' });
+    else {
+      if (off > 0) set('calibrate', { tone: 'warn', badge: `${off} off` });
+      set('sensors', off > 0 ? { tone: 'warn', badge: `${13 - off}/13` } : { badge: '13/13' });
+    }
   }
 
   const tasks = s.downloads?.tasks ?? [];

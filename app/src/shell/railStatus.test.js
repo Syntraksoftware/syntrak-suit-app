@@ -39,6 +39,12 @@ describe('railStatus', () => {
     expect(rs(base()).sensors).toMatchObject({ tone: null, badge: '13/13' });
   });
 
+  it('before the first sensors message the counts are unknown, not 13 off or 0/13', () => {
+    const s = base({ sensors: null });
+    expect(rs(s).calibrate).toMatchObject({ tone: null, badge: null });
+    expect(rs(s).sensors).toMatchObject({ tone: null, badge: '·' });
+  });
+
   it('Graphs and Settings stay quiet whatever happens', () => {
     for (const s of [base(), { ...base(), up: false }, base({ sensors: sens(3) }), base({ errors: 5 })]) {
       for (const k of ['graphs', 'settings']) expect(rs(s)[k]).toMatchObject({ tone: null, pulse: false, badge: null });
