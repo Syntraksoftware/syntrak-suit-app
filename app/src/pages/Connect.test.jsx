@@ -2,8 +2,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import Connect from './Connect.jsx';
 import { __setStore, send } from '../useSuit.js';
+import { go } from '../shell/useRoute.js';
+import { ROOT } from './SdCard.jsx';
 import { initial } from '../store.js';
 
+vi.mock('../shell/useRoute.js', async (orig) => ({ ...(await orig()), go: vi.fn() }));
 vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
 
 const SUIT = { address: '57F7BFCA-3AE8-99FF-CEF1-331CEB71BDC5', name: 'Syntrak Ski Motion Cap Suit Gen1' };
@@ -50,5 +53,50 @@ describe('Connect', () => {
     expect(screen.getByText('not used yet')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'disconnect' });
+  });
+
+  const ON = { devices: [SUIT], connected: true, address: SUIT.address, device: { hw: 'HW_V0.1', fw: 'SW_V1.0', name: SUIT.name, battery: 54 } };
+  const stOn = (files = {}, extra = {}) => ({ ...st(ON), files, ...extra });
+
+  it('connected: one card with the figures, and Go to Live navigates', async () => {
+    render(<Connect />);
+    await act(async () => __setStore(stOn()));
+    expect(screen.getByText('CONNECTED')).toBeTruthy();
+    expect(screen.getByText('BATTERY')).toBeTruthy();
+    expect(screen.queryByText('NEARBY SUITS')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Live ›' }));
+    expect(go).toHaveBeenCalledWith('live');
+    fireEvent.click(screen.getByRole('button', { name: 'Calibrate' }));
+    expect(go).toHaveBeenCalledWith('calibrate');
+  });
+
+  it('connected: the steps, channels and Mac note sit inside <details>', async () => {
+    render(<Connect />);
+    await act(async () => __setStore(stOn()));
+    const d = document.querySelector('details');
+    expect(d.textContent).toContain('Slower link on Mac');
+    expect(d.textContent).toContain('not used yet');
+    expect(d.querySelector('summary').textContent).toContain('channels');
+  });
+
+  it('connected: the SD panel lists folders newest first and opens the SD tab', async () => {
+    render(<Connect />);
+    const dir = (name) => ({ name, type: 'dir' });
+    await act(async () => __setStore(stOn({ [ROOT]: [dir('20260104'), dir('20260106'), dir('20990101')], [`${ROOT}/20260106`]: [{ name: 'a' }, { name: 'b' }] })));
+    const rows = [...document.querySelectorAll('.conn-sd .trow')].map((r) => r.textContent);
+    expect(rows[0]).toContain('6 Jan 2026'); expect(rows[0]).toContain('2 recordings');
+    expect(rows[1]).toContain('4 Jan 2026');
+    expect(rows[2]).toContain("clock wasn't synced");
+    fireEvent.click(screen.getByText('Open SD card ›'));
+    expect(go).toHaveBeenCalledWith('sd');
+  });
+
+  it('connected: asks for the SD root once while it is missing', async () => {
+    render(<Connect />);
+    send.mockClear();
+    await act(async () => __setStore(stOn()));
+    await act(async () => __setStore(stOn({}, { remark: 'x' })));
+    expect(screen.getByText('Reading the SD card…')).toBeTruthy();
+    expect(send.mock.calls.filter(([m]) => m.cmd === 'list_dir')).toEqual([[{ cmd: 'list_dir', path: ROOT }]]);
   });
 });

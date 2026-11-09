@@ -204,3 +204,20 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
   border: 1px solid currentColor; animation: rail-pulse 1.4s ease-out infinite; pointer-events: none; }
 @keyframes rail-pulse { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rail .ri b.pulse::after { animation: none; display: none; } }
+/* Connect, once connected: one card with the next step, the SD card beside it */
+.conn-ws.on { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.conn-main { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; }
+.conn-main > .fig, .conn-sd { flex: none; }
+.conn-sd { align-self: stretch; }
+.suitrow { display: flex; align-items: center; gap: 12px; }
+.suitrow .sx { flex: 1; min-width: 0; }
+.suitrow .sx b { display: block; } .suitrow .sx span { color: var(--muted); font-size: 12px; }
+.tiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.acts { display: flex; gap: 8px; margin-top: 16px; }
+.acts .right, .conn-sd .ff .right { margin-left: auto; }
+.disc { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.disc summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.disc[open] summary { margin-bottom: 12px; }
+.disc .chan { margin-top: 12px; }
+.conn-sd .ff .link { background: none; border: 0; padding: 0; font-weight: 600; color: var(--text); cursor: pointer; }
+.conn-sd .trow .tag { margin-left: 8px; }
