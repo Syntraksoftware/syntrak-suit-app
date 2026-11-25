@@ -2,9 +2,12 @@
 
 Needs the T-pose raw quaternion (A1: body +Y is vertical there) and, for the full estimate, either a pose in
 which a known body axis v of the segment points up (estimate_mounts, the arms; spec "Arms: two gravity
-readings") or a pose that differs from the T-pose by a rotation about a known level body axis n (estimate_mount).
+readings") or a pose that differs from the T-pose by a rotation about a known level body axis n (estimate_mount;
+for the legs over a whole squat, leg_mounts, spec "Legs: the turn about the vertical from squats").
 """
-from .quaternion import (angle_between, axis_angle, cross, dot, from_matrix, inv, mul, normalize,
+from math import atan2, degrees, sqrt
+
+from .quaternion import (angle_between, axis_angle, cross, dot, from_axis_angle, from_matrix, inv, mul, normalize,
                          rotate_vector, vangle, vnorm, vunit)
 
 UP = (0.0, 1.0, 0.0)
@@ -104,4 +107,52 @@ def estimate_mounts(raw0_frame, rawk_frame, qexp, axes=ARM_DOWN_UP, max_off=20.0
             m, report[i] = gravity_pair_mount(qexp[i], raw0_frame[i], rawk_frame[i], v, max_off)
             if m is not None:
                 out[i] = m
+    return out, report
+
+
+# Leg pods (spec "Legs: the turn about the vertical from squats"): pelvis sides, thighs, shins; all flex about body +X.
+LEG_PODS = (2, 3, 4, 5, 6, 7)
+X = (1.0, 0.0, 0.0)
+
+
+def sequence_mount(qexp, raw0, raws, n=X, min_tilt=12.0):
+    """Turn about the vertical of one pod from the T-pose value raw0 and a list of later values (a squat).
+
+    Uses the frames whose tilt since the T-pose is at least max(min_tilt, half the largest tilt). Returns
+    (M, {phi_deg, spread_deg, frames, max_tilt_deg, gu_deg (mean)}); M is the tilt-only mount when frames = 0.
+    """
+    m0 = tilt_only_mount(qexp, raw0)[0]
+    g0 = gravity_in_chip(raw0)
+    ts = [vangle(g0, gravity_in_chip(r)) for r in raws]
+    thr = max(min_tilt, 0.5 * max(ts, default=0.0))
+    phis, ws, gus = [], [], []
+    for r, t in zip(raws, ts):
+        if t < thr:
+            continue
+        m, q = estimate_mount(m0, raw0, r, n)                  # sign of the axis: the one nearer the tilt-only mount
+        if m is None:
+            continue
+        d = mul(m, inv(m0))                                    # a turn about body +Y
+        d = d if d[0] >= 0 else tuple(-c for c in d)
+        phis.append(2 * degrees(atan2(d[2], d[0]))); ws.append(t); gus.append(q["gu_deg"])
+    rep = {"frames": len(phis), "max_tilt_deg": max(ts, default=0.0)}
+    if not phis:
+        return m0, dict(rep, phi_deg=0.0, spread_deg=None, gu_deg=None)
+    phi = sum(p * w for p, w in zip(phis, ws)) / sum(ws)
+    spread = sqrt(sum(w * (p - phi) ** 2 for p, w in zip(phis, ws)) / sum(ws))
+    return mul(from_axis_angle(UP, phi), m0), dict(rep, phi_deg=phi, spread_deg=spread, gu_deg=sum(gus) / len(gus))
+
+
+def leg_mounts(qexp, tpose_raw, squat_raws, max_spread=15.0, min_frames=20, pods=LEG_PODS):
+    """New qexp table: each leg pod gets gravity from the T-pose frame and its turn about the vertical from the
+    squat frames (list of {imu: q}). A pod with fewer than min_frames usable frames or a spread above max_spread
+    (deg) is rejected and keeps its tilt-only mount. Returns (table, {imu: sequence_mount quality + rejected}).
+    """
+    out, report = dict(qexp), {}
+    for i in pods:
+        if i not in tpose_raw:
+            continue
+        m, r = sequence_mount(qexp[i], tpose_raw[i], [f[i] for f in squat_raws if i in f])
+        r["rejected"] = r["frames"] < min_frames or r["spread_deg"] > max_spread
+        out[i], report[i] = (tilt_only_mount(qexp[i], tpose_raw[i])[0] if r["rejected"] else m), r
     return out, report

@@ -31,6 +31,11 @@ in cm, body frame +X right, +Y up, +Z back. IMU ids are ints 1..13. See research
     its qexp. Single pod: mount.gravity_pair_mount(qexp_i, raw0_i, rawk_i, v) -> (q or None, quality);
     movement about a level body axis n: mount.estimate_mount(qexp_i, raw0_i, rawk_i, n) -> (q or None, quality);
     gravity only: mount.tilt_only_mount(qexp_i, raw0_i) -> (q, quality).
+    legs (S2..S7, flexion about +X) from 2-3 squats after the T-pose:
+    qexp3, report = mount.leg_mounts(qexp, tpose_raw, squat_raws, max_spread=15.0, min_frames=20)
+    squat_raws = list of {imu: q}; report[imu] = {phi_deg (turn about the vertical against the tilt-only mount),
+    spread_deg, frames, max_tilt_deg, gu_deg, rejected}; a rejected pod (spread > max_spread or fewer than
+    min_frames frames) gets its tilt-only mount. Single pod: mount.sequence_mount(qexp_i, raw0_i, raws_i) -> (q, stats).
 (g) export BVH:
     text = bvh_writer.export_bvh(path, skel, [res["j"], ...], frame_time=1/60)   # one {imu: j} dict per frame
     bvh_writer.read_bvh(text) parses it back (counts and per-joint rotations).
