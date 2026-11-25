@@ -9,7 +9,7 @@ import { go } from '../shell/useRoute.js';
 import { POD } from '../hubos.js';
 import { Fig, Tag, Seg, Row, Empty } from '../ui.jsx';
 
-const VIEWS = [['front', 'Front'], ['side', 'Side']];
+const VIEWS = [['front', 'Front'], ['side', 'Side'], ['top', 'Top'], ['3d', '3/4']];
 const CAPTURES = [
   ['tpose', 'Capture T-pose', 'Press, get into a T-pose, arms straight out, and hold still when told.'],
   ['armsdown', 'Capture arms down', 'Press, let your arms hang at your sides, and hold still when told. Needs the T-pose too.'],
@@ -18,19 +18,21 @@ const CAPTURES = [
 const PHASE = { ready: 'Get into position…', hold: 'Hold still…' };   // backend/live.py: READY_S, then the hold
 const pods = (ids) => ids.map((i) => `S${i} ${POD[i]}`).join(', ');
 
-function Figure({ view }) {
+function Figure({ view, persp }) {
   const el = useRef(null), fig = useRef(null);
   useEffect(() => {
     fig.current = createLiveFigure(el.current, { getLive: getLivePose });
     return () => { fig.current.dispose(); fig.current = null; };
   }, []);
   useEffect(() => { fig.current?.setView(view); }, [view]);
+  useEffect(() => { fig.current?.setPerspective(persp); }, [persp]);
   return <div ref={el} className="stage3d" />;
 }
 
 export default function Solver() {
   const { up, state, livePose: lp } = useSuit((s) => s);
   const [view, setView] = useState('front');
+  const [persp, setPersp] = useState(false);
   const on = !!state?.connected, cal = lp?.cal, busy = !!cal?.capturing;
   const missing = lp?.missing ?? [];
   return (
@@ -47,8 +49,14 @@ export default function Solver() {
       </div>
       <div className={`live-ws pad${on ? '' : ' off'}`}>
         <div className="live-stage">
-          <Figure view={view} />
-          {on && <div className="over"><Seg options={VIEWS} value={view} onChange={setView} /></div>}
+          <Figure view={view} persp={persp} />
+          {on && (
+            <div className="over">
+              <Seg options={VIEWS} value={view} onChange={setView} />
+              <label className="hint"><input type="checkbox" checked={persp} onChange={(e) => setPersp(e.target.checked)} /> 3D perspective</label>
+              <span className="hint">Drag to rotate · scroll to zoom · right-drag to pan · blue left, orange right</span>
+            </div>
+          )}
           {on && !cal?.reference && (
             <div className="live-empty"><Empty glyph="✦" title="Calibrate first: double-press the watch key, or use Capture T-pose" /></div>
           )}

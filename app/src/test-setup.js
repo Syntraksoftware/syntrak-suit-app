@@ -20,6 +20,6 @@ globalThis.WebSocket = class { close() {} send() {} };
 vi.mock('./stage/liveFigure.js', () => ({
   createLiveFigure: (el) => {
     const calls = (el.__fig = { view: null });
-    return { setView: (v) => { calls.view = v; }, dispose() {} };
+    return { setView: (v) => { calls.view = v; }, setPerspective() {}, dispose() {} };
   },
 }));
