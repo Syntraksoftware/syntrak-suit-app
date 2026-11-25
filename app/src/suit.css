@@ -151,12 +151,13 @@ button.danger { color: var(--bad); }
 /* Log, Settings */
 .search { font: inherit; font-size: 12px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px 12px; min-width: 220px; color: var(--text); background: var(--panel); }
 .search:focus { outline: none; border-color: var(--ink); } .search.wide { width: 100%; margin: 4px 0 12px; }
-.log-ws { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
+.log-ws { display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: minmax(240px, 1fr); }
+.log-fig > .fb { display: flex; flex-direction: column; }   /* the log scrolls inside its panel, never the page */
 .log-side { display: grid; gap: 16px; align-content: start; }
 .logb.empty { height: 100%; display: flex; align-items: center; justify-content: center; }
 .logb.empty .blank { box-shadow: none; border: 0; }
-.logb { font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: auto; }
-.ll { display: grid; grid-template-columns: 64px 74px 1fr; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.logb { flex: 1; min-height: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: auto; }
+.ll { display: grid; grid-template-columns: 64px 74px minmax(0, 1fr); gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .lt { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding-top: 2px; color: var(--muted); }
 /* src- prefix: plain names (suit, warn) collide with page classes like Connect's .suit */
 .lt.src-suit { color: var(--muted); } .lt.src-warn { color: var(--bad); } .lt.src-files { color: var(--est); }

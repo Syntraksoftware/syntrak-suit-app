@@ -80,6 +80,31 @@ describe('Log', () => {
   });
 });
 
+describe('Log scrolling', () => {
+  // jsdom has no layout: give the panel a 200 px window onto 1000 px of lines
+  const sized = (el) => {
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, get: () => 1000 });
+    Object.defineProperty(el, 'clientHeight', { configurable: true, get: () => 200 });
+    return el;
+  };
+  const more = (n) => Array.from({ length: n }, (_, i) => ({ source: 'suit', line: `line ${i}` }));
+
+  it('follows the newest line at the bottom, stays put once scrolled up, and Jump to latest goes back', async () => {
+    const { container } = render(<Log />);
+    const box = sized(container.querySelector('.logb'));
+    await act(async () => __setStore({ ...initial(), up: true, log: more(50) }));
+    expect(box.scrollTop).toBe(1000);
+    expect(screen.queryByRole('button', { name: /Jump to latest/ })).toBeNull();
+    box.scrollTop = 100;
+    fireEvent.scroll(box);
+    await act(async () => __setStore({ ...initial(), up: true, log: more(60) }));
+    expect(box.scrollTop).toBe(100);                      // reading older lines: not yanked down
+    fireEvent.click(screen.getByRole('button', { name: /Jump to latest/ }));
+    expect(box.scrollTop).toBe(1000);
+    expect(screen.queryByRole('button', { name: /Jump to latest/ })).toBeNull();
+  });
+});
+
 describe('Log empty and session', () => {
   it('an empty log shows the empty card; the side is one SESSION panel with the debug switch in it', async () => {
     const { container } = render(<Log />);
