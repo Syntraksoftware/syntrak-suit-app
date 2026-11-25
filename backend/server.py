@@ -5,7 +5,7 @@ In:  {"cmd": "scan" | "connect" (address) | "disconnect" | "record" (on) | "sync
           | "list_dir" (path) | "select" (path) | "save_remark" (path, text) | "delete" (path, dir)
           | "download" (path) | "set_download_dir" (path) | "reconnect" | "stop_reconnect"
           | "cal_start" | "cal_cancel" | "cal_redo" (step 1..3), hub-os only
-          | "live_capture" (pose: "tpose" | "armsdown"), our own calibration for the live_pose stream}.
+          | "live_capture" (pose: "tpose" | "armsdown" | "squat"), our own calibration for the live_pose stream}.
 A new client gets the current state first. A bad or unknown command is logged as a warning and
 ignored; the connection stays open. Commands a person waits on (sync time, save remark, a failed
 record) answer with {"type": "notice", "tone": "ok" | "bad", "text"} for the app's toast.

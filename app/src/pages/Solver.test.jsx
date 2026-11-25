@@ -7,7 +7,7 @@ import { initial, reduce } from '../store.js';
 vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
 
 const connected = { ...initial(), up: true, state: { connected: true, device: { fw: 'hub-os 0.3.0' }, recording: false, devices: [] } };
-const cal = { capturing: null, tpose: false, armsdown: false, reference: 'first frame', tilt: {}, arms: {}, uncaptured: {} };
+const cal = { capturing: null, remaining_s: null, tpose: false, armsdown: false, squat: false, reference: 'first frame', tilt: {}, arms: {}, legs: {}, uncaptured: {} };
 const live = (over = {}) => reduce(connected, { type: 'live_pose', joints: { Hips: [0, 0, 0] }, missing: [], bad: {}, cal, ...over });
 
 describe('Our solver', () => {
@@ -48,6 +48,28 @@ describe('Our solver', () => {
     expect(send).toHaveBeenCalledWith({ cmd: 'live_capture', pose: 'armsdown' });
     await act(async () => __setStore(live({ cal: { ...cal, capturing: 'tpose' } })));
     expect(screen.getByRole('button', { name: 'Capturing…' }).disabled).toBe(true);
+  });
+
+  it('squats: the third capture, a countdown while recording, leg quality beside the arms', async () => {
+    send.mockClear();
+    const { container } = render(<Solver />);
+    await act(async () => __setStore(live()));
+    expect(screen.getByText(/do 2–3 slow squats, feet flat, then stand/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Capture squats' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'live_capture', pose: 'squat' });
+    await act(async () => __setStore(live({ cal: { ...cal, tpose: true, capturing: 'squat', remaining_s: 5.2 } })));
+    expect(screen.getByRole('button', { name: 'Capturing… 6 s' }).disabled).toBe(true);
+    expect(container.querySelector('[data-cap="squat"] progress').value).toBeCloseTo(2.8);
+    await act(async () => __setStore(live({ cal: { ...cal, tpose: true, squat: true, reference: 'tpose',
+      arms: { 10: { g12_deg: 88.6, rejected: false, delta_deg: 4.2 } },
+      legs: { 4: { phi_deg: -9.3, spread_deg: 6.5, frames: 215, rejected: false },
+        3: { phi_deg: 27.3, spread_deg: 60.1, frames: 247, rejected: true },
+        6: { phi_deg: 0, spread_deg: null, frames: 0, rejected: true } } } })));
+    expect(screen.getByRole('button', { name: '✓ Capture squats again' })).toBeTruthy();
+    expect(container.querySelector('[data-leg="4"] b').textContent).toBe('turn -9° ± 7°');
+    expect(container.querySelector('[data-leg="3"] b').textContent).toBe('turn +27° ± 60° · rejected');
+    expect(container.querySelector('[data-leg="6"] b').textContent).toBe('no squat seen · rejected');
+    expect(container.querySelector('[data-arm="10"]')).toBeTruthy();
   });
 
   it('mount quality and missing pods', async () => {
