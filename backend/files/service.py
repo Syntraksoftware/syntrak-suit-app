@@ -7,7 +7,7 @@ import json
 import os
 
 from backend.files.commands import list_dir_packet, select_packet, delete_packet, remark_packet, parse_chunk
-from backend.files.download import DownloadManager, DownloadStatus
+from backend.files.download import CMD_FILE_UPLOAD, CMD_FILE_UPLOAD_COMPRESSED, DownloadManager, DownloadStatus
 
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Desktop", "bvhdownload")
 
@@ -92,6 +92,14 @@ class Files:
     def on_batch_end(self, next_offset: int):
         if self._mgr:
             self._mgr.on_batch_end(next_offset)
+
+    def on_refused(self, cmd: int):
+        """The hub refused a command (hub-os CMD_RESULT). A refused upload sends no data: fail the download
+        now, through its own give-up path, instead of retrying for 30 s."""
+        t = self._mgr and self._mgr._current_task
+        if cmd in (CMD_FILE_UPLOAD, CMD_FILE_UPLOAD_COMPRESSED) and t and t.status == DownloadStatus.DOWNLOADING:
+            t._retry_count = t._max_retries
+            t._on_timeout()
 
     def downloads(self) -> dict:
         tasks = self._mgr.tasks if self._mgr else []

@@ -3,7 +3,8 @@
 Out: whatever the Hub builds (state, pose, sensors, log), broadcast to every client.
 In:  {"cmd": "scan" | "connect" (address) | "disconnect" | "record" (on) | "sync_time" | "debug_log" (on)
           | "list_dir" (path) | "select" (path) | "save_remark" (path, text) | "delete" (path, dir)
-          | "download" (path) | "set_download_dir" (path) | "reconnect" | "stop_reconnect"}.
+          | "download" (path) | "set_download_dir" (path) | "reconnect" | "stop_reconnect"
+          | "cal_start" | "cal_cancel" | "cal_redo" (step 1..3), hub-os only}.
 A new client gets the current state first. A bad or unknown command is logged as a warning and
 ignored; the connection stays open. Commands a person waits on (sync time, save remark, a failed
 record) answer with {"type": "notice", "tone": "ok" | "bad", "text"} for the app's toast.
@@ -17,7 +18,7 @@ import time
 from websockets.asyncio.server import broadcast, serve
 
 import log_util
-from backend.ble.commands import record_packet, sync_time_packet
+from backend.ble.commands import CAL_CMDS, cal_packet, record_packet, sync_time_packet
 from backend.hub import RECONNECT_S
 
 AUTO_SYNC_S = 5.0   # after connecting, wait up to this long for the suit's info packet (it says whether it's recording)
@@ -94,6 +95,12 @@ class Server:
                 on = bool(msg["on"])
                 job = self._told(self.suit.send_command(record_packet(on), "Record"),
                                  fail=f"Couldn't {'start' if on else 'stop'} recording: the suit didn't answer")
+            elif cmd in CAL_CMDS:
+                packet = cal_packet(cmd, int(msg["step"]) if cmd == "cal_redo" else 0)
+                if not self.hub.hub_os:                 # Leo's firmware: calibration runs on the watch
+                    self.broadcast(notice("bad", "This hub calibrates on the watch, not from the app"))
+                    return
+                job = self._told(self.suit.send_command(packet, "Calibration"), fail="Couldn't reach the hub: calibration command not sent")
             elif cmd == "sync_time":
                 job = self.sync_time()
             elif cmd == "reconnect":

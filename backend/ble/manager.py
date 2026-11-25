@@ -27,6 +27,8 @@ class BleManager(QObject):
     sig_batch_end = pyqtSignal(int)  # 批次结束通知，参数=next_offset
     sig_recording_state=pyqtSignal(bool)
     sig_angle_data = pyqtSignal(dict)  # 13关节相对转角: {sensor_id: [Y,X,Z]度}
+    sig_cmd_result = pyqtSignal(bytes)  # hub-os CMD_RESULT payload: cmd u8, status u8, detail u16
+    sig_cal_status = pyqtSignal(bytes)  # hub-os CAL_STATUS payload (14 bytes after the header)
 
     def __init__(self):
         super().__init__()
@@ -252,6 +254,10 @@ class BleManager(QObject):
                 # ===== 文件备注应答包，转发UI处理payload =====
                 self.sig_log.emit(f"[FileRemark Reply] payload len:{len(payload)}")
                 self.sig_file_remark.emit(payload)
+            elif pkg_type == 0x12:
+                self.sig_cmd_result.emit(payload)
+            elif pkg_type == 0x13:
+                self.sig_cal_status.emit(payload)
 
     def _on_notify_imu(self, sender, data: bytes):
         """

@@ -67,6 +67,14 @@ def wire(ble, hub, server, files):
     ble.sig_file_remark.connect(g(lambda p: server.broadcast(files.on_remark(p)), "remark"))
     ble.sig_file_chunk.connect(g(files.on_chunk, "download"))
     ble.sig_batch_end.connect(g(files.on_batch_end, "download"))
+
+    def on_result(p):
+        for m in hub.on_cmd_result(p):
+            server.broadcast(m)
+        if p[1]:
+            files.on_refused(p[0])
+    ble.sig_cmd_result.connect(g(on_result, "command result"))
+    ble.sig_cal_status.connect(g(lambda p: server.broadcast(hub.on_cal_status(p)), "calibration"))
     files.on_change = g(lambda: server.broadcast(files.downloads()), "downloads")
     return g
 
@@ -85,7 +93,13 @@ def main():
     server = Server(hub, ble, files)
     g = wire(ble, hub, server, files)
     timer = QTimer()
-    timer.timeout.connect(g(lambda: ble.is_connected() and server.broadcast(hub.sensors(time.monotonic())), "sensors"))
+    def tick():
+        if ble.is_connected():
+            now = time.monotonic()
+            server.broadcast(hub.sensors(now))
+            if gone := hub.cal_gone(now):
+                server.broadcast(gone)
+    timer.timeout.connect(g(tick, "sensors"))
     timer.start(SENSORS_MS)
 
     with loop:

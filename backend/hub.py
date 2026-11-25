@@ -4,8 +4,11 @@ pose    20 Hz, one per angle packet: true-left/right bone rotations plus the raw
 sensors 5 Hz snapshot: per-sensor online / rate / still / status / quaternion, and link rates
 state   on change: scanning, found suits, connection, suit info, recording
 log     one per log line, with a source the Log tab filters on
+cmd_result  hub-os: the hub's answer to every command; a refusal also comes as a log line and a notice
+cal     hub-os: 5 Hz while the hub calibrates or shows the result; {"type": "cal", "gone": True} once it stops
 """
 import re
+import struct
 import time
 
 from backend.ble.sensors import SensorData, SENSOR_ID_MIN, SENSOR_ID_MAX
@@ -13,6 +16,15 @@ from backend.ble.sensors import SensorData, SENSOR_ID_MIN, SENSOR_ID_MAX
 ONLINE_S = 2.0          # a sensor counts as online if it reported within this many seconds
 RECONNECT_TRIES = 10    # after an unasked-for drop, try this many times, RECONNECT_S apart (server.py)
 RECONNECT_S = 3.0
+CAL_GONE_S = 1.0        # no CAL_STATUS for this long: the hub stopped calibrating and showing the result
+
+# hub-os CMD_RESULT (hub-os components/domain/include/domain/hub_rules.h) and CAL_STATUS (ble_proto.h)
+CMD_NAMES = {0x01: "Start", 0x02: "Stop", 0x03: "List files", 0x04: "Select file", 0x05: "Download",
+             0x06: "Delete", 0x07: "Set clock", 0x08: "Device info", 0x09: "Save remark", 0x0A: "Download",
+             0x0B: "Delete folder", 0x0C: "Start calibration", 0x0D: "Cancel calibration", 0x0E: "Redo step"}
+STATUS = ["ok", "busy", "not now", "SD card problem", "not supported by this hub", "bad parameters"]
+CAL_RESULT = [None, "good", "moved", "unheard", "no_squat"]
+UNSUPPORTED = 4
 
 
 def classify(line: str) -> str:
@@ -27,7 +39,7 @@ def classify(line: str) -> str:
     if "[ANGLES]" in line or "[RENDER]" in line:
         return "debug"
     low = line.lower()
-    if "fail" in low or "error" in low or "exception" in low:
+    if "refused" in low or "fail" in low or "error" in low or "exception" in low:
         return "warn"
     return "suit"
 
@@ -69,6 +81,8 @@ class Hub:
         self._n_angle = 0
         self._win_start = None
         self._frame_at_start = None
+        self._cal_at = None                         # monotonic time of the last CAL_STATUS
+        self._unsupported_told: set[int] = set()    # commands this hub refused as unsupported, said once
 
     # ---- streams
     def on_angles(self, d: dict) -> dict:
@@ -106,6 +120,39 @@ class Hub:
         self._win_start, self._frame_at_start = now, self.frame
         self._n_imu, self._n_angle = {}, 0
         return {"type": "sensors", "link": link, "sensors": sensors}
+
+    # ---- hub-os replies
+    def on_cmd_result(self, p: bytes) -> list[dict]:
+        cmd, code, detail = p[0], p[1], int.from_bytes(p[2:4], "little")
+        name, status = CMD_NAMES.get(cmd, f"command 0x{cmd:02X}"), STATUS[code] if code < len(STATUS) else f"status {code}"
+        out = [{"type": "cmd_result", "cmd": cmd, "name": name, "status": status, "detail": detail}]
+        if code:
+            text = f"The hub refused {name}: {status}"
+            out.append(self.log(text))
+            if code != UNSUPPORTED or cmd not in self._unsupported_told:   # an unsupported one: say so once
+                out.append({"type": "notice", "tone": "bad", "text": text})
+            if code == UNSUPPORTED:
+                self._unsupported_told.add(cmd)
+        return out
+
+    def on_cal_status(self, p: bytes, now: float | None = None) -> dict:
+        step, ms_left, online, moving, squats = struct.unpack_from("<BHHHB", p)
+        self._cal_at = time.monotonic() if now is None else now
+        ids = lambda mask: [i + 1 for i in range(SENSOR_ID_MAX) if mask >> i & 1]      # noqa: E731
+        return {"type": "cal", "step": step, "ms_left": ms_left, "online": ids(online), "moving": ids(moving),
+                "squats": squats, "results": [{"result": CAL_RESULT[r] if r < len(CAL_RESULT) else None, "pod": pod or None}
+                                              for r, pod in zip(p[8:11], p[11:14])]}
+
+    def cal_gone(self, now: float) -> dict | None:
+        """Once, when CAL_STATUS stops: the hub is back to Ready (or recording)."""
+        if self._cal_at is None or now - self._cal_at < CAL_GONE_S:
+            return None
+        self._cal_at = None
+        return {"type": "cal", "gone": True}
+
+    @property
+    def hub_os(self) -> bool:
+        return bool(self._device and self._device["fw"].startswith("hub-os"))
 
     # ---- state
     def set_scanning(self, on: bool):
