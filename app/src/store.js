@@ -7,11 +7,12 @@ const BURST_S = 0.010;
 export const initial = () => ({
   up: false, state: null, sensors: null, pose: null, log: [], history: {},
   files: {}, remark: null, downloads: null, notices: [],
+  cal: null, calDone: null,                   // hub-os: the live CAL_STATUS (null when the hub stops sending) · the last result it showed
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
 // the SD listing and remark go too: the next suit (or this one, changed) is asked again
-const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, recSince: null, files: {}, remark: null });
+const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, recSince: null, files: {}, remark: null, cal: null, calDone: null });
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
 const NOTICES_MAX = 3;
@@ -76,6 +77,8 @@ export function reduce(s, m) {
       });
       return next;
     }
+    case 'cal':
+      return m.gone ? { ...s, cal: null } : { ...s, cal: m, calDone: m.step ? s.calDone : m };
     case 'notice':
       return notify(s, m.tone === 'bad' ? 'bad' : 'ok', m.text);
     case 'dismiss':

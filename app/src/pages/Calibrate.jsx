@@ -1,7 +1,10 @@
-// Calibrate: instructions only. The watch starts and runs calibration and the suit doesn't report the
-// result, so this page guides the poses and shows which sensors are sending; it never claims "calibrated".
+// Calibrate. Leo's firmware: instructions only. The watch starts and runs calibration and the suit doesn't
+// report the result, so this page guides the poses and shows which sensors are sending; it never claims
+// "calibrated". hub-os: the hub runs the steps and reports them (CAL_STATUS), so the page follows it,
+// whoever started it (this page or a double press of the hub's key), and can start, cancel or redo a step.
 import { useEffect, useRef } from 'react';
-import { useSuit } from '../useSuit.js';
+import { useSuit, send } from '../useSuit.js';
+import { CAL_STEPS, POD, hubStage, isHubOs, resultText } from '../hubos.js';
 import { skierCopy, pose, staticFigure } from '../stage/poses.js';
 import { NAMES } from '../sensors.js';
 import { Fig, Tag, onlineSet } from '../ui.jsx';
@@ -24,8 +27,63 @@ function PoseFigure({ kind, yaw }) {
   return <div ref={el} className="posefig" />;
 }
 
+const names = (ids) => ids.map((id) => POD[id]).join(', ');
+
+function HubCal({ s }) {
+  const { state, sensors, cal } = s, shown = cal ?? s.calDone;
+  const on = !!state?.connected, stage = hubStage(s), running = !!cal?.step;
+  const can = on && !running && !state.recording;
+  const heard = cal ? new Set(cal.online) : onlineSet(sensors), moving = new Set(running ? cal.moving : []);
+  const unheard = Object.keys(POD).map(Number).filter((id) => !heard.has(id));
+  const secs = running ? Math.ceil(cal.ms_left / 1000) : 0;
+  const live = () => (cal.step === 3 ? `${cal.squats} of 3 squats · ${secs} s left`
+    : `${secs} s left · ${moving.size ? `${names([...moving])} moving` : 'Stay still'}`);
+  return (
+    <div className="page">
+      <div className="sub">
+        {on ? <Tag tone={{ Ready: 'ok', Recording: 'bad' }[stage] ?? 'warn'}>{stage}</Tag> : <Tag tone="warn">Not connected</Tag>}
+        {on && <Tag>{`${heard.size} of 13 heard`}</Tag>}
+        <span className="grow" />
+        {running ? <button type="button" onClick={() => send({ cmd: 'cal_cancel' })}>Cancel</button>
+          : <button type="button" className="primary" disabled={!can} onClick={() => send({ cmd: 'cal_start' })}>Start</button>}
+      </div>
+      <div className="pad cal-hub">
+        <Fig no="STEPS" ti={running ? `STEP ${cal.step} OF 3` : stage === 'Calibrated' ? 'RESULT' : 'ON THE HUB'}
+          foot={<span className="hint">A double press of the hub’s key also starts it; a short press cancels.</span>}>
+          <div className="steps">
+            {CAL_STEPS.map(([name, how], i) => {
+              const n = i + 1, now = cal?.step === n, r = shown?.results?.[i], said = resultText(r);
+              return (
+                <div key={name} className={`stp ${now ? 'now' : said ? 'done' : 'todo'}`}>
+                  <i>{now || !said ? n : r.result === 'good' ? '✓' : '!'}</i>
+                  <div>
+                    <b>{name}</b>
+                    <p className={!now && said && r.result !== 'good' ? 'warn' : undefined}>{now ? live() : said ?? how}</p>
+                    {!running && <button type="button" disabled={!can} onClick={() => send({ cmd: 'cal_redo', step: n })}>{`Redo step ${n}`}</button>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Fig>
+        <Fig no="PODS" ti={running ? 'MOVING OR NOT HEARD' : 'HEARD'}
+          foot={<span className="hint">{[unheard.length && `Not heard: ${names(unheard)}`, moving.size && `Moving: ${names([...moving])}`]
+            .filter(Boolean).join(' · ') || (on ? 'All 13 heard' : '')}</span>}>
+          <div className="pods">
+            {Object.entries(POD).map(([id, name]) => (
+              <Tag key={id} tone={!heard.has(+id) ? 'bad' : moving.has(+id) ? 'warn' : 'ok'}>{name}</Tag>
+            ))}
+          </div>
+        </Fig>
+      </div>
+    </div>
+  );
+}
+
 export default function Calibrate() {
-  const { state, sensors } = useSuit((s) => s);
+  const s = useSuit((x) => x);
+  if (isHubOs(s)) return <HubCal s={s} />;
+  const { state, sensors } = s;
   const on = !!state?.connected, online = on ? onlineSet(sensors) : new Set();
   const allOn = online.size === 13;
   // no sensors message yet: which are off is unknown, so no warning (as the rail)

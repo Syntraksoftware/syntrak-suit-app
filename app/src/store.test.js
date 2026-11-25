@@ -145,4 +145,15 @@ describe('store: recording clock and error count', () => {
     expect(ts).toHaveLength(5);
     for (let k = 1; k < ts.length; k++) expect(ts[k] - ts[k - 1]).toBeGreaterThan(0.01);
   });
+
+  it('cal: live while the hub sends it, its last result kept after', () => {
+    const res = [{ result: 'good', pod: null }, { result: 'good', pod: null }, { result: 'good', pod: null }];
+    let s = reduce(initial(), { type: 'cal', step: 2, results: [] });
+    expect(s.cal.step).toBe(2);
+    s = reduce(s, { type: 'cal', step: 0, results: res });
+    s = reduce(s, { type: 'cal', gone: true });
+    expect(s.cal).toBeNull();
+    expect(s.calDone.results).toEqual(res);
+    expect(reduce(s, { type: 'state', connected: false }).calDone).toBeNull();
+  });
 });

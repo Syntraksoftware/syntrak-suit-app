@@ -73,4 +73,9 @@ describe('railStatus', () => {
     expect(rs(base()).graphs.glyph).toBe('∿');
     expect(rs(base()).sd.glyph).toBe('▤');
   });
+
+  it('Calibrate shows the hub-os step while the hub calibrates', () => {
+    expect(rs(base({ cal: { step: 2 } })).calibrate).toMatchObject({ tone: 'est', pulse: true, badge: 'Step 2/3' });
+    expect(rs(base({ cal: { step: 0 } })).calibrate).toMatchObject({ tone: null, badge: null });
+  });
 });

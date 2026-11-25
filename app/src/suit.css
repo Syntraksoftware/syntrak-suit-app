@@ -103,6 +103,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .page > .pad { display: grid; overflow: auto; }   /* a short window scrolls the tab instead of cutting it off */
 /* Calibrate */
+.tag.bad { color: var(--bad); border-color: currentColor; font-weight: 600; }
+.cal-hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pods { display: flex; flex-wrap: wrap; gap: 6px; }
+.stp p.warn { color: var(--warn); } .stp button { margin-top: 6px; }
 .cal-ws { display: grid; grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1fr); }
 .cal-poses { display: contents; }   /* the two pose cards sit straight in the three-column grid */
 .posecard .fb { padding: 0; position: relative; min-height: 0; }

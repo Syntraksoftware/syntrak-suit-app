@@ -3,6 +3,7 @@ import Shell from './shell/Shell.jsx';
 import { ROUTES } from './shell/routes.js';
 import { useRoute, go } from './shell/useRoute.js';
 import { useSuit, PageActive, send, dispatch } from './useSuit.js';
+import { isHubOs, hubStage } from './hubos.js';
 import Connect from './pages/Connect.jsx';
 import Live from './pages/Live.jsx';
 import Calibrate from './pages/Calibrate.jsx';
@@ -15,11 +16,11 @@ import Settings from './pages/Settings.jsx';
 const PAGES = { connect: Connect, live: Live, calibrate: Calibrate, sensors: Sensors, graphs: Graphs, sd: SdCard, log: Log, settings: Settings };
 const TOAST_MS = { ok: 3500, bad: 7000 };
 
-// Telos's suit chip: the dot is green only while a suit is connected.
+// Telos's suit chip: the dot is green only while a suit is connected. hub-os: its stage, as on its screen.
 function Chip() {
-  const { up, state } = useSuit((s) => ({ up: s.up, state: s.state }));
+  const s = useSuit((x) => x), { up, state } = s;
   const on = up && state?.connected;
-  const text = !up ? 'Backend · not running' : on ? 'Suit · connected' : 'Suit · not connected';
+  const text = !up ? 'Backend · not running' : !on ? 'Suit · not connected' : isHubOs(s) ? `Suit · ${hubStage(s)}` : 'Suit · connected';
   return (
     <button type="button" className="chip" onClick={() => go('connect')}>
       <span className={on ? 'dot-on' : 'dot-off'}>●</span> {text}

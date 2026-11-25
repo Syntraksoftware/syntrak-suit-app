@@ -59,6 +59,11 @@ describe('topbar chip', () => {
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: true } }));
     expect(chip(container)).toBe('● Suit · connected');
     expect(container.querySelector('.top .chip .dot-on')).not.toBeNull();
+    const hubos = { connected: true, recording: false, device: { fw: 'hub-os 0.3.0' } };   // hub-os: its stage, as on its screen
+    await act(async () => __setStore({ ...initial(), up: true, state: hubos }));
+    expect(chip(container)).toBe('● Suit · Ready');
+    await act(async () => __setStore({ ...initial(), up: true, state: hubos, cal: { step: 1 } }));
+    expect(chip(container)).toBe('● Suit · Calibrating');
   });
 });
 
