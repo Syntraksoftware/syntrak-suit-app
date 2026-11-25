@@ -2,7 +2,7 @@
 
 - Source repo: https://github.com/Syntraksoftware/syntrak-motion
 - Path: `research/raw2bvh/` (only `__init__`, `quaternion`, `skeleton`, `calibration`, `solve`, `fk`, `mount`, `sample_loader`)
-- Commit: `c99a895` (fix(motion): leg tree as hub-os, ankle joint, arm mounts from gravity)
+- Commit: `a5c656b` (feat(motion): a heel joint, so the foot draws with a flat sole)
 - Copied: 2026-11-25, byte for byte (its imports are relative, so none changed)
 - Spec: syntrak-motion `research/spec/raw2bvh.tex`
 

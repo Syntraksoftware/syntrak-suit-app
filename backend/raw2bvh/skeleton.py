@@ -3,19 +3,22 @@ from .quaternion import normalize
 
 # (BVH name, IMU id or None (no pod), parent name, offset (x, y, z) cm); depth-first BVH order, as hub-os bvh_format.c.
 # Each pod's rotation sits where its segment starts (spec "The tree"); a joint with no pod and no children is an
-# End Site (Shoulders are leaves with a pod, no End Site); the Ankles have no pod, their rotation is identity, so the foot follows the shin.
+# End Site (Shoulders are leaves with a pod, no End Site); the Ankles and Heels have no pod, their rotation is identity, so the foot follows the shin. The heel sits 8 cm
+# below and 5 cm behind the ankle, level with the toe, so the sole draws flat.
 _JOINTS = [
     ("Hips", 1, None, (0.0, 0.0, 0.0)),
     ("Hip_Left", 2, "Hips", (-10.5, -8.8, 0.0)),
     ("Thigh_Left", 4, "Hip_Left", (0.0, 0.0, 0.0)),
     ("Calf_Left", 6, "Thigh_Left", (0.0, -45.6, 0.0)),
     ("Ankle_Left", None, "Calf_Left", (0.0, -46.7, 0.0)),
-    ("Toe_Left", None, "Ankle_Left", (0.0, -8.0, -14.5)),
+    ("Heel_Left", None, "Ankle_Left", (0.0, -8.0, 5.0)),
+    ("Toe_Left", None, "Heel_Left", (0.0, 0.0, -19.5)),
     ("Hip_Right", 3, "Hips", (10.5, -8.8, 0.0)),
     ("Thigh_Right", 5, "Hip_Right", (0.0, 0.0, 0.0)),
     ("Calf_Right", 7, "Thigh_Right", (0.0, -45.6, 0.0)),
     ("Ankle_Right", None, "Calf_Right", (0.0, -46.7, 0.0)),
-    ("Toe_Right", None, "Ankle_Right", (0.0, -8.0, -14.5)),
+    ("Heel_Right", None, "Ankle_Right", (0.0, -8.0, 5.0)),
+    ("Toe_Right", None, "Heel_Right", (0.0, 0.0, -19.5)),
     ("Shoulder_Left", 8, "Hips", (-4.9, 48.7, 0.0)),
     ("UpperArm_Left", 10, "Hips", (-20.5, 48.7, 0.0)),
     ("ForeArm_Left", 12, "UpperArm_Left", (-25.9, 0.0, 0.0)),

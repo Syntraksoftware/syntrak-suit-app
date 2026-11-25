@@ -5,8 +5,8 @@ import * as THREE from 'three';
 
 // [joint, joint] lines, the tree of backend/raw2bvh/skeleton.py; the upper arms hang off Hips there, drawn from the shoulder here
 export const BONES = [
-  ['Hips', 'Hip_Left'], ['Hip_Left', 'Calf_Left'], ['Calf_Left', 'Ankle_Left'], ['Ankle_Left', 'Toe_Left'],
-  ['Hips', 'Hip_Right'], ['Hip_Right', 'Calf_Right'], ['Calf_Right', 'Ankle_Right'], ['Ankle_Right', 'Toe_Right'],
+  ['Hips', 'Hip_Left'], ['Hip_Left', 'Calf_Left'], ['Calf_Left', 'Ankle_Left'], ['Ankle_Left', 'Heel_Left'], ['Heel_Left', 'Toe_Left'],
+  ['Hips', 'Hip_Right'], ['Hip_Right', 'Calf_Right'], ['Calf_Right', 'Ankle_Right'], ['Ankle_Right', 'Heel_Right'], ['Heel_Right', 'Toe_Right'],
   ['Hips', 'Shoulder_Left'], ['Shoulder_Left', 'UpperArm_Left'], ['UpperArm_Left', 'ForeArm_Left'], ['ForeArm_Left', 'Hand_Left'],
   ['Hips', 'Shoulder_Right'], ['Shoulder_Right', 'UpperArm_Right'], ['UpperArm_Right', 'ForeArm_Right'], ['ForeArm_Right', 'Hand_Right'],
 ];

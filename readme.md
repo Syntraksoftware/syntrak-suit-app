@@ -31,7 +31,7 @@ Syntrak 套装上位机：Python 后端（BLE、协议、SD 卡、Leo 的姿态�
 
 ## 修改日志
 - 2026-11-25 **Our solver tab: live stick figure from our own raw-to-BVH chain**
-  - `backend/raw2bvh/` is vendored from syntrak-motion `research/raw2bvh/` at commit `c99a895` (spec: `research/spec/raw2bvh.tex`); update by re-copying, do not edit here (`backend/raw2bvh/VENDORED.md`)
+  - `backend/raw2bvh/` is vendored from syntrak-motion `research/raw2bvh/` at commit `a5c656b` (spec: `research/spec/raw2bvh.tex`); update by re-copying, do not edit here (`backend/raw2bvh/VENDORED.md`)
   - `backend/live.py` solves the pods' IMU_RAW quaternions at 20 Hz into `live_pose` (joint positions, cm); the tab's two captures (T-pose, arms down) set the mounts and reference as the offline replay does
 - 2026-11-06 **清理仓库**：删除旧 PyQt 上位机（`main.py`、`ui/`、`pics/`）、旧路径转发文件、`bvh_viewer/`、`generate_*.py`、`img/`、`SyntrakLogo.png`、`config.ini`，`models/` 只留算法用的 `skier_pro`；专利说明移到 `docs/`；`requirements.txt` 去掉只给 PyQt 界面用的 pyqtgraph、matplotlib、PyOpenGL
 - 2026-11-06 **新 App：Syntrak Suit（`app/`，Tauri + React + three.js，Telos 同款界面）+ Python 后端（`backend/`）**

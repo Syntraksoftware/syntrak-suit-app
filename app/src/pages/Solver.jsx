@@ -41,7 +41,7 @@ export default function Solver() {
           </>
         )}
         <span className="grow" />
-        <span className="hint">Raw pod quaternions through our raw-to-BVH chain (syntrak-motion c99a895)</span>
+        <span className="hint">Raw pod quaternions through our raw-to-BVH chain (syntrak-motion a5c656b)</span>
       </div>
       <div className={`live-ws pad${on ? '' : ' off'}`}>
         <div className="live-stage">
