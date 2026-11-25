@@ -1,6 +1,7 @@
 // Our solver: the pods' raw quaternions through our own raw-to-BVH chain (backend/live.py, raw2bvh vendored from
 // syntrak-motion), drawn as a stick figure, so the algorithm can be checked live against the person in the suit.
-// Calibration is the app's own (three captures), not the hub's.
+// Calibration: three captures, each after a 3 s countdown, or taken by itself during the watch's calibration (hub-os).
+// No figure until there is a T-pose.
 import { useEffect, useRef, useState } from 'react';
 import { createLiveFigure } from '../stage/liveFigure.js';
 import { useSuit, send, getLivePose } from '../useSuit.js';
@@ -10,11 +11,11 @@ import { Fig, Tag, Seg, Row, Empty } from '../ui.jsx';
 
 const VIEWS = [['front', 'Front'], ['side', 'Side']];
 const CAPTURES = [
-  ['tpose', 'Capture T-pose', 'Stand in a T-pose, arms straight out, hold still, press.'],
-  ['armsdown', 'Capture arms down', 'Arms hanging at your sides, hold still, press. Needs the T-pose too.'],
-  ['squat', 'Capture squats', 'Press, then do 2–3 slow squats, feet flat, then stand. Takes 8 s. Needs the T-pose too.'],
+  ['tpose', 'Capture T-pose', 'Press, get into a T-pose, arms straight out, and hold still when told.'],
+  ['armsdown', 'Capture arms down', 'Press, let your arms hang at your sides, and hold still when told. Needs the T-pose too.'],
+  ['squat', 'Capture squats', 'Press, get ready, then do 2–3 slow squats, feet flat, then stand. Takes 8 s. Needs the T-pose too.'],
 ];
-const SECONDS = { tpose: 1, armsdown: 1, squat: 8 };   // backend/live.py CAPTURE_S, SQUAT_S
+const PHASE = { ready: 'Get into position…', hold: 'Hold still…' };   // backend/live.py: READY_S, then the hold
 const pods = (ids) => ids.map((i) => `S${i} ${POD[i]}`).join(', ');
 
 function Figure({ view }) {
@@ -32,13 +33,12 @@ export default function Solver() {
   const [view, setView] = useState('front');
   const on = !!state?.connected, cal = lp?.cal, busy = !!cal?.capturing;
   const missing = lp?.missing ?? [];
-  const ref = { tpose: 'Reference: your T-pose', 'first frame': 'Not calibrated: reference is the first frame' }[cal?.reference];
   return (
     <div className="page live">
       <div className="sub">
         {!on ? <Tag tone="warn">Not connected</Tag> : (
           <>
-            <Tag tone={cal?.reference === 'tpose' ? 'ok' : 'warn'}>{ref ?? 'Waiting for all 13 pods'}</Tag>
+            <Tag tone={cal?.reference ? 'ok' : 'warn'}>{cal?.reference ? 'Reference: your T-pose' : 'Not calibrated'}</Tag>
             {lp && <Tag tone={missing.length ? 'warn' : 'ok'}>{missing.length ? `${missing.length} pods missing` : 'All 13 pods'}</Tag>}
           </>
         )}
@@ -49,6 +49,9 @@ export default function Solver() {
         <div className="live-stage">
           <Figure view={view} />
           {on && <div className="over"><Seg options={VIEWS} value={view} onChange={setView} /></div>}
+          {on && !cal?.reference && (
+            <div className="live-empty"><Empty glyph="✦" title="Calibrate first: double-press the watch key, or use Capture T-pose" /></div>
+          )}
           {!on && (
             <div className="live-empty">
               <Empty glyph="✦" title={up ? 'No suit connected' : 'Backend not running'}
@@ -60,18 +63,19 @@ export default function Solver() {
         </div>
         {on && (
           <div className="live-side">
-            <Fig no="CALIBRATE" ti={busy ? (cal.capturing === 'squat' ? 'SQUAT' : 'HOLD STILL') : 'OURS'}
-              foot={<span className="hint">T-pose and arms down average 1 s of every pod; squats record 8 s. Calibration is lost when the suit disconnects.</span>}>
+            <Fig no="CALIBRATE" ti={!busy ? 'OURS' : cal.phase === 'ready' ? 'GET READY' : cal.capturing === 'squat' ? 'SQUAT' : 'HOLD STILL'}
+              foot={<span className="hint">Each capture counts down 3 s; T-pose and arms down then average 2 s of every pod, squats record 8 s.
+                The watch’s calibration captures all three by itself. Calibration is lost when the suit disconnects.</span>}>
+              {cal?.by === 'watch' && <p className="hint2">Capturing from the watch’s calibration.</p>}
+              {cal?.note && <p className="hint2" data-note>{cal.note}</p>}
               {CAPTURES.map(([pose, label, how]) => (
                 <div key={pose} data-cap={pose}>
                   <p className="hint2">{how}</p>
                   <button type="button" className={cal?.[pose] ? undefined : 'primary'} disabled={busy}
                     onClick={() => send({ cmd: 'live_capture', pose })}>
-                    {cal?.capturing === pose ? `Capturing…${cal.remaining_s != null ? ` ${Math.ceil(cal.remaining_s)} s` : ''}`
+                    {cal?.capturing === pose ? `${pose === 'squat' && cal.phase === 'hold' ? 'Squat…' : PHASE[cal.phase]} ${Math.ceil(cal.remaining_s)}`
                       : cal?.[pose] ? `✓ ${label} again` : label}
                   </button>
-                  {cal?.capturing === pose && cal.remaining_s != null &&
-                    <progress max={SECONDS[pose]} value={SECONDS[pose] - cal.remaining_s} />}
                   {cal?.uncaptured?.[pose]?.length > 0 && <p className="hint2">No samples from {pods(cal.uncaptured[pose])}</p>}
                 </div>
               ))}

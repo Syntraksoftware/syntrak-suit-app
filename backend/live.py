@@ -3,19 +3,25 @@
 Keeps each pod's newest raw quaternion (hub-os IMU_RAW: chip -> world) and solves one frame on request (20 Hz, __main__):
   {"type": "live_pose", "joints": {joint name: [x, y, z] cm, Hips at 0}, "missing": [pod], "bad": {pod: reason}, "cal": {...}}
 Body frame +X right, +Y up, +Z back (the body faces -Z). missing: pods with no fresh valid sample (not drawn, nor what hangs off them).
-Calibration, command live_capture (pose "tpose" | "armsdown" | "squat"): the first two average CAPTURE_S of samples per pod.
+Calibration, command live_capture (pose "tpose" | "armsdown" | "squat"): READY_S to get into position, then the first two
+average HOLD_S of samples per pod. The watch's calibration (hub-os CAL_STATUS, on_cal) captures the same poses by itself:
+the last HOLD_S of steps 1 (T-pose) and 2 (arms down), all of step 3 (squats), each kept only if the hub calls it good.
 The T-pose gives every pod's tilt from gravity (mount.tilt_only_mount) and the reference; arms down adds the arm pods' turn
 (mount.estimate_mounts), as syntrak-motion research/tools/raw2bvh_replay.py measured_qexp. Squats record SQUAT_S of every
 sample (2-3 slow squats) and add the leg pods' turn about the vertical (mount.leg_mounts; a pod whose spread is over 15 deg
-keeps its tilt-only mount). Before a T-pose: nominal mounts, first full frame as reference.
+keeps its tilt-only mount). Before a T-pose: no figure (joints {}, reference None).
 """
 from backend.raw2bvh import calibration, fk, mount, skeleton, solve
 from backend.raw2bvh.quaternion import align_sign, normalize
 from backend.raw2bvh.sample_loader import check_raw
 
-CAPTURE_S = 1.0
+READY_S = 3.0          # get into position after pressing Capture
+HOLD_S = 2.0
 SQUAT_S = 8.0
-POSES = {"tpose": CAPTURE_S, "armsdown": CAPTURE_S, "squat": SQUAT_S}
+POSES = {"tpose": HOLD_S, "armsdown": HOLD_S, "squat": SQUAT_S}
+HUB_STEPS = {1: ("tpose", HOLD_S), 2: ("armsdown", HOLD_S), 3: ("squat", 25.0)}   # hub-os cal_capture.c WINDOW: 8, 8, 25 s
+HUB_END_S = 1.0         # the step was left with more than this on its clock: cancelled, not finished
+HUB_GONE_S = 1.0        # no CAL_STATUS for this long (it comes at 5 Hz): the hub stopped calibrating
 STALE_S = 0.5           # a pod not heard for this long is left out of the frame
 PODS = range(1, 14)
 
@@ -31,7 +37,8 @@ class Live:
         self.qexp, self.ref = dict(self.nominal), None
         self.raw, self.bad = {}, {}                 # pod: (unit q, time) · pod: why its last sample was dropped
         self.poses, self.uncaptured = {}, {}        # pose: {pod: mean q} (squat: {pod: [q]}) · pose: [pods with no sample]
-        self.capturing = None                       # (pose, until, {pod: [q]})
+        self.capturing = None                       # {pose, start, end, samples {pod: [(t, q)]}, step (hub only), at, ms_left}
+        self.note = None                            # why the watch's last capture was not used
         self.tilt, self.arms, self.legs = {}, {}, {}  # mount quality: nominal tilt per pod · arm pods' · leg pods' report
 
     def on_imu(self, sid, q, now):
@@ -45,16 +52,39 @@ class Live:
             u = align_sign(u, self.raw[sid][0])     # keep the sign continuous, as the offline loader does
         self.raw[sid] = (u, now)
         if self.capturing:
-            self.capturing[2].setdefault(sid, []).append(u)
+            self.capturing["samples"].setdefault(sid, []).append((now, u))
 
     def capture(self, pose, now):
         if pose not in POSES:
             raise ValueError(pose)
-        self.capturing = (pose, now + POSES[pose], {})
+        start = now + READY_S
+        self.capturing = {"pose": pose, "start": start, "end": start + POSES[pose], "samples": {}}
+
+    def on_cal(self, step, ms_left, results, now):
+        """One CAL_STATUS (hub.py): ms_left counts down the whole step; results are the steps' names (hub.CAL_RESULT)."""
+        c = self.capturing
+        if c and c.get("step") and step != c["step"]:
+            r = results[c["step"] - 1]
+            if c["step"] == 2 and results[0] == "not_reached":
+                r = "not_reached"                   # the arms never left the T-pose
+            why = "cancelled" if c["ms_left"] > HUB_END_S * 1000 else None if r == "good" else (r or "no result")
+            if why:
+                self.capturing, self.note = None, f"Watch step {c['step']} ({c['pose']}) {why}: not used"
+            else:
+                self._finish()
+        if step in HUB_STEPS:
+            c = self.capturing
+            if not (c and c.get("step") == step):
+                c = self.capturing = {"pose": HUB_STEPS[step][0], "step": step, "samples": {}}
+            c["end"] = now + ms_left / 1000         # the hub's clock, refreshed at every status
+            c["start"], c["at"], c["ms_left"] = c["end"] - HUB_STEPS[step][1], now, ms_left
 
     def _finish(self):
-        pose, _, samples = self.capturing
-        self.capturing = None
+        c, self.capturing = self.capturing, None
+        pose, samples = c["pose"], {i: [u for t, u in ts if c["start"] <= t <= c["end"]] for i, ts in c["samples"].items()}
+        samples = {i: qs for i, qs in samples.items() if qs}
+        if c.get("step"):
+            self.note = None
         self.poses[pose] = samples if pose == "squat" else {i: mean(qs) for i, qs in samples.items()}
         self.uncaptured[pose] = [i for i in PODS if i not in samples]
         t, a, sq = (self.poses.get(p) for p in POSES)
@@ -80,17 +110,21 @@ class Live:
         self.qexp, self.ref = q, calibration.record_reference(t, q)
 
     def frame(self, now):
-        if self.capturing and now >= self.capturing[1]:
+        c = self.capturing
+        if c and c.get("step") and now - c["at"] > HUB_GONE_S:
+            self.capturing, self.note = None, f"Watch step {c['step']} ({c['pose']}) stopped: not used"
+        elif c and not c.get("step") and now >= c["end"]:
             self._finish()
+        c = self.capturing
         raw = {i: q for i, (q, t) in self.raw.items() if now - t < STALE_S}
-        if self.ref is None and len(raw) == len(PODS):
-            self.ref = calibration.record_reference(raw, self.qexp)
-        j = solve.solve_frame(raw, self.ref or {}, self.qexp, self.skel)["j"]
+        j = self.ref and solve.solve_frame(raw, self.ref, self.qexp, self.skel)["j"]
         pos = fk.joint_positions(fk.forward_kinematics(j, self.skel), self.skel) if j else {}
         got = {p: bool(self.poses.get(p)) for p in POSES}
-        cal = {"capturing": self.capturing and self.capturing[0], **got,
-               "remaining_s": self.capturing and round(max(0.0, self.capturing[1] - now), 1),
-               "reference": "tpose" if got["tpose"] else "first frame" if self.ref else None,
+        ready = c and now < c["start"]
+        cal = {"capturing": c and c["pose"], "by": c and ("watch" if c.get("step") else "app"),
+               "phase": c and ("ready" if ready else "hold"),
+               "remaining_s": c and round(max(0.0, (c["start"] if ready else c["end"]) - now), 1), "note": self.note,
+               **got, "reference": "tpose" if self.ref else None,
                "tilt": self.tilt, "arms": self.arms, "legs": self.legs, "uncaptured": self.uncaptured}
         return {"type": "live_pose", "joints": {n: [round(c, 1) for c in p] for n, p in pos.items()},
                 "missing": [i for i in PODS if i not in raw], "bad": {str(i): w for i, w in self.bad.items()}, "cal": cal}

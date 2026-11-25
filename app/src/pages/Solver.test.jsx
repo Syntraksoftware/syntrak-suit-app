@@ -7,7 +7,7 @@ import { initial, reduce } from '../store.js';
 vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
 
 const connected = { ...initial(), up: true, state: { connected: true, device: { fw: 'hub-os 0.3.0' }, recording: false, devices: [] } };
-const cal = { capturing: null, remaining_s: null, tpose: false, armsdown: false, squat: false, reference: 'first frame', tilt: {}, arms: {}, legs: {}, uncaptured: {} };
+const cal = { capturing: null, by: null, phase: null, remaining_s: null, note: null, tpose: false, armsdown: false, squat: false, reference: null, tilt: {}, arms: {}, legs: {}, uncaptured: {} };
 const live = (over = {}) => reduce(connected, { type: 'live_pose', joints: { Hips: [0, 0, 0] }, missing: [], bad: {}, cal, ...over });
 
 describe('Our solver', () => {
@@ -38,16 +38,24 @@ describe('Our solver', () => {
   it('captures send the command; the instructions say what to do', async () => {
     send.mockClear();
     render(<Solver />);
-    await act(async () => __setStore(live()));
-    expect(screen.getByText('Not calibrated: reference is the first frame')).toBeTruthy();
-    expect(screen.getByText(/Stand in a T-pose, arms straight out, hold still, press/)).toBeTruthy();
-    expect(screen.getByText(/Arms hanging at your sides, hold still, press/)).toBeTruthy();
+    await act(async () => __setStore(live({ joints: {} })));
+    expect(screen.getByText('Not calibrated')).toBeTruthy();
+    expect(screen.getByText('Calibrate first: double-press the watch key, or use Capture T-pose')).toBeTruthy();
+    expect(screen.getByText(/get into a T-pose, arms straight out, and hold still when told/)).toBeTruthy();
+    expect(screen.getByText(/let your arms hang at your sides, and hold still when told/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Capture T-pose' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'live_capture', pose: 'tpose' });
     fireEvent.click(screen.getByRole('button', { name: 'Capture arms down' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'live_capture', pose: 'armsdown' });
-    await act(async () => __setStore(live({ cal: { ...cal, capturing: 'tpose' } })));
-    expect(screen.getByRole('button', { name: 'Capturing…' }).disabled).toBe(true);
+    await act(async () => __setStore(live({ cal: { ...cal, capturing: 'tpose', by: 'app', phase: 'ready', remaining_s: 2.4 } })));
+    expect(screen.getByRole('button', { name: 'Get into position… 3' }).disabled).toBe(true);
+    await act(async () => __setStore(live({ cal: { ...cal, capturing: 'tpose', by: 'app', phase: 'hold', remaining_s: 1.2 } })));
+    expect(screen.getByRole('button', { name: 'Hold still… 2' })).toBeTruthy();
+    await act(async () => __setStore(live({ cal: { ...cal, by: 'watch', capturing: 'armsdown', phase: 'hold', remaining_s: 0.4,
+      note: 'Watch step 1 (tpose) moved: not used' } })));
+    expect(screen.getByRole('button', { name: 'Hold still… 1' })).toBeTruthy();
+    expect(screen.getByText('Capturing from the watch’s calibration.')).toBeTruthy();
+    expect(screen.getByText('Watch step 1 (tpose) moved: not used')).toBeTruthy();
   });
 
   it('squats: the third capture, a countdown while recording, leg quality beside the arms', async () => {
@@ -57,9 +65,9 @@ describe('Our solver', () => {
     expect(screen.getByText(/do 2–3 slow squats, feet flat, then stand/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Capture squats' }));
     expect(send).toHaveBeenCalledWith({ cmd: 'live_capture', pose: 'squat' });
-    await act(async () => __setStore(live({ cal: { ...cal, tpose: true, capturing: 'squat', remaining_s: 5.2 } })));
-    expect(screen.getByRole('button', { name: 'Capturing… 6 s' }).disabled).toBe(true);
-    expect(container.querySelector('[data-cap="squat"] progress').value).toBeCloseTo(2.8);
+    await act(async () => __setStore(live({ cal: { ...cal, tpose: true, reference: 'tpose', capturing: 'squat', phase: 'hold', remaining_s: 5.2 } })));
+    expect(screen.getByRole('button', { name: 'Squat… 6' }).disabled).toBe(true);
+    expect(screen.queryByText(/Calibrate first/)).toBeNull();
     await act(async () => __setStore(live({ cal: { ...cal, tpose: true, squat: true, reference: 'tpose',
       arms: { 10: { g12_deg: 88.6, rejected: false, delta_deg: 4.2 } },
       legs: { 4: { phi_deg: -9.3, spread_deg: 6.5, frames: 215, rejected: false },

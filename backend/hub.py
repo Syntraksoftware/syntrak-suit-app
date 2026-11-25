@@ -143,9 +143,10 @@ class Hub:
         step, ms_left, online, moving, squats = struct.unpack_from("<BHHHB", p)
         self._cal_at = time.monotonic() if now is None else now
         ids = lambda mask: [i + 1 for i in range(SENSOR_ID_MAX) if mask >> i & 1]      # noqa: E731
+        results = [{"result": CAL_RESULT[r] if r < len(CAL_RESULT) else None, "pod": pod or None} for r, pod in zip(p[8:11], p[11:14])]
+        self.live.on_cal(step, ms_left, [r["result"] for r in results], self._cal_at)   # the watch's calibration, ours too
         return {"type": "cal", "step": step, "ms_left": ms_left, "online": ids(online), "moving": ids(moving),
-                "squats": squats, "results": [{"result": CAL_RESULT[r] if r < len(CAL_RESULT) else None, "pod": pod or None}
-                                              for r, pod in zip(p[8:11], p[11:14])]}
+                "squats": squats, "results": results}
 
     def cal_gone(self, now: float) -> dict | None:
         """Once, when CAL_STATUS stops: the hub is back to Ready (or recording)."""
