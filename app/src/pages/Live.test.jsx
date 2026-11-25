@@ -122,4 +122,19 @@ describe('Live', () => {
     expect(stage.view).toBe('side');
     expect(stage.show).toBe('bones');
   });
+
+  it('the stage says whose algorithm drives it; hub-os before a T-pose shows Calibrate first', async () => {
+    const { container } = render(<Live />);
+    const leo = { bones: {}, angles: {}, source: 'leo' };
+    await act(async () => __setStore({ ...connected, pose: { cur: leo, prev: leo, tCur: 0, tPrev: 0 } }));
+    expect(container.querySelector('[data-source]').textContent).toBe('Leo’s engine');
+    expect(screen.queryByText(/Calibrate first/)).toBeNull();
+    const ours = { bones: {}, angles: {}, source: 'ours', calibrated: false };
+    await act(async () => __setStore({ ...connected, pose: { cur: ours, prev: ours, tCur: 0, tPrev: 0 } }));
+    expect(container.querySelector('[data-source]').textContent).toBe('Our solver');
+    expect(screen.getByText(/Calibrate first/)).toBeTruthy();
+    expect(container.querySelector('[data-fig="lean"] b').textContent).not.toMatch(/°/);   // no stance from an uncalibrated pose
+    await act(async () => __setStore({ ...connected, pose: { cur: { ...ours, calibrated: true }, prev: ours, tCur: 0, tPrev: 0 } }));
+    expect(screen.queryByText(/Calibrate first/)).toBeNull();
+  });
 });

@@ -28,7 +28,8 @@ export default function Live({ active = true }) {
   const { up, state, sensors, pose, recSince } = useSuit((s) => s);   // recSince: the store's clock start, shared with the rail
   const [view, setView] = useState('front'), [show, setShow] = useState('skin');
   const on = !!state?.connected, online = onlineSet(sensors), off = 13 - online.size;
-  const p = on && pose ? posture(pose.cur.bones, online) : { kneeL: null, kneeR: null, lean: null, hipCm: null };
+  const src = pose?.cur?.source, uncal = src === 'ours' && !pose.cur.calibrated;   // hub-os: our solve, needs a T-pose
+  const p = on && pose && !uncal ? posture(pose.cur.bones, online) : { kneeL: null, kneeR: null, lean: null, hipCm: null };
   const legsOff = [4, 5, 6, 7].some((sid) => !online.has(sid));
   const dev = state?.device, rec = !!state?.recording, link = sensors?.link, fpp = link?.frames_per_packet;
   const legs = (v) => (legsOff ? '· needs legs' : v);
@@ -89,6 +90,9 @@ export default function Live({ active = true }) {
               <Seg options={SHOWS} value={show} onChange={setShow} />
             </div>
           )}
+          {on && uncal && (
+            <div className="live-empty"><Empty glyph="✦" title="Calibrate first: double-press the watch key, or use Capture T-pose on Our solver" /></div>
+          )}
           {!on && (
             <div className="live-empty">
               <Empty glyph="◐" title={up ? 'No suit connected' : 'Backend not running'}
@@ -101,6 +105,7 @@ export default function Live({ active = true }) {
             <span className="foot">
               {rec && <b className="rec">{recSince == null ? '● REC' : `● REC ${clock(Date.now() - recSince)}`}</b>}
               {pose?.cur?.frame != null && `Suit frame ${pose.cur.frame}`}
+              {src && <span data-source={src}>{src === 'ours' ? 'Our solver' : 'Leo’s engine'}</span>}
             </span>
           )}
         </div>

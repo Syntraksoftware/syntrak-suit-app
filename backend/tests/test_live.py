@@ -202,3 +202,30 @@ def test_a_moved_cancelled_or_dropped_watch_step_is_not_used(hub):
     watch(hub, 20.0, 3, lambda e: {}, NOMINAL, stop_ms=20000)                     # the hub goes quiet
     assert live.frame(25.0)["cal"]["capturing"] == "squat"
     assert live.frame(26.2)["cal"]["note"] == "Watch step 3 (squat) stopped: not used" and "squat" not in live.poses
+
+
+def test_hub_os_live_stage_uses_our_solve_in_the_proxy_frame(hub):
+    """Proxy frame (app/src/stage/proxy.js): +Y up, faces +Z, left at +X, limbs hang down (-Y) at rest."""
+    from backend.raw2bvh.quaternion import rotate_vector
+    hub.set_device("HW", "hub-os 0.3", "Suit", 90)
+    pose = lambda t: hub.on_angles({1: [0.0, 0.0, 0.0], "frame_cnt": 1}, now=t)     # noqa: E731
+    m = pose(0.0)
+    assert m["source"] == "ours" and m["calibrated"] is False and m["bones"] == {}   # no T-pose: Calibrate first
+    hold(hub.live, {}, "tpose", 0.0)
+    world = lambda b, n: rotate_vector(b["Hips"], rotate_vector(b[n], (0, -1, 0)))  # noqa: E731  bone's world down
+    feed(hub.live, raws({}), 9.0)
+    b = pose(9.0)["bones"]
+    assert close(world(b, "UpperArm_L"), (1, 0, 0), 1e-3) and close(world(b, "UpperArm_R"), (-1, 0, 0), 1e-3)  # out
+    assert close(world(b, "Thigh_L"), (0, -1, 0), 1e-3)
+    feed(hub.live, raws(ARMS_DOWN), 10.0)
+    b = pose(10.0)["bones"]
+    assert close(world(b, "UpperArm_L"), (0, -1, 0), 1e-3) and close(world(b, "ForeArm_R"), (0, -1, 0), 1e-3)  # down
+    feed(hub.live, raws(squat(90)), 11.0)
+    b = pose(11.0)["bones"]
+    assert close(world(b, "Thigh_L"), (0, 0, 1), 1e-3) and close(world(b, "Thigh_R"), (0, 0, 1), 1e-3)  # thighs forward
+    assert {"Hips", "Thigh_L", "Shin_L", "UpperArm_L", "ForeArm_L"} <= set(b) and "Hand_L" not in b    # hands follow
+
+
+def test_leo_firmware_keeps_leo_engine(hub):
+    hub.set_device("HW_V0.1", "SW_V1.0_202608", "Suit", 90)
+    assert hub.on_angles({1: [0.0, 0.0, 0.0]})["source"] == "leo"

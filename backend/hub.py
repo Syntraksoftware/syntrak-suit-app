@@ -1,6 +1,7 @@
 """The backend's message logic, no I/O: turns suit events into the JSON-ready messages the app reads.
 
-pose    20 Hz, one per angle packet: true-left/right bone rotations plus the raw angles
+pose    20 Hz, one per angle packet: true-left/right bone rotations plus the raw angles; source "ours" (hub-os: our
+        solve, live.stage_bones; calibrated False and no bones before a T-pose) or "leo" (Leo's engine)
 sensors 5 Hz snapshot: per-sensor online / rate / still / status / quaternion, and link rates
 state   on change: scanning, found suits, connection, suit info, recording
 log     one per log line, with a source the Log tab filters on
@@ -88,14 +89,16 @@ class Hub:
         self.live = Live()                          # a new suit, or the same one back: calibrate again
 
     # ---- streams
-    def on_angles(self, d: dict) -> dict:
+    def on_angles(self, d: dict, now: float | None = None) -> dict:
+        """hub-os: the bones come from our solve (Live.bones), calibrated: False before a T-pose; else Leo's engine."""
         self._n_angle += 1
         self.frame = d.get("frame_cnt")
         angles = {k: v for k, v in d.items() if isinstance(k, int)}
-        bones = self.engine.solve(angles)
-        return {"type": "pose", "frame": self.frame,
-                "bones": {n: list(q) for n, q in bones.items()},
-                "angles": {str(k): list(v) for k, v in angles.items()}}
+        m = {"type": "pose", "frame": self.frame, "angles": {str(k): list(v) for k, v in angles.items()}}
+        if self.hub_os:
+            bones = self.live.bones(time.monotonic() if now is None else now)
+            return {**m, "source": "ours", "calibrated": bones is not None, "bones": bones or {}}
+        return {**m, "source": "leo", "bones": {n: list(q) for n, q in self.engine.solve(angles).items()}}
 
     def on_imu(self, data: dict, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now

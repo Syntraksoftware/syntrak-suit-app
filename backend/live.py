@@ -12,7 +12,7 @@ sample (2-3 slow squats) and add the leg pods' turn about the vertical (mount.le
 keeps its tilt-only mount). Before a T-pose: no figure (joints {}, reference None).
 """
 from backend.raw2bvh import calibration, fk, mount, skeleton, solve
-from backend.raw2bvh.quaternion import align_sign, normalize
+from backend.raw2bvh.quaternion import align_sign, from_axis_angle, inv, mul, normalize
 from backend.raw2bvh.sample_loader import check_raw
 
 READY_S = 3.0          # get into position after pressing Capture
@@ -25,6 +25,32 @@ HUB_END_S = 1.0         # the step was left with more than this on its clock: ca
 HUB_GONE_S = 1.0        # no CAL_STATUS for this long (it comes at 5 Hz): the hub stopped calibrating
 STALE_S = 0.5           # a pod not heard for this long is left out of the frame
 PODS = range(1, 14)
+
+# The Live stage's character (app/src/stage/proxy.js) as our pods drive it: proxy bone -> (pod, proxy parent, rest).
+# The proxy's frame is +Y up, faces +Z, anatomical left at +X; ours is +X right, +Y up, +Z back, faces -Z. The two
+# differ by a turn of 180 deg about Y, (x, y, z) -> (-x, y, -z), a proper rotation: q -> c q c^-1 with c = (0, 0, 1, 0)
+# is (w, x, y, z) -> (w, -x, y, -z). The proxy's rest is identity with the arms hanging down; ours (the T-pose
+# reference) has them straight out, so each arm bone's world rotation is W_pod (proxy frame) times rest, the turn
+# about Z that lifts the hanging arm out to its side. Pods 2, 3 (hips) and 8, 9 (shoulders) have no proxy bone: the
+# thigh's W already carries the hip's. Bones with no pod (pelvis, spine, neck, head, hands, feet) stay at identity
+# against their parent, so they follow it; a missing pod's bone too.
+REST_L, REST_R = from_axis_angle((0, 0, 1), 90), from_axis_angle((0, 0, 1), -90)   # -Y to +X (left), to -X (right)
+STAGE = {"Hips": (1, None, None),
+         "Thigh_L": (4, "Hips", None), "Shin_L": (6, "Thigh_L", None),
+         "Thigh_R": (5, "Hips", None), "Shin_R": (7, "Thigh_R", None),
+         "UpperArm_L": (10, "Hips", REST_L), "ForeArm_L": (12, "UpperArm_L", REST_L),
+         "UpperArm_R": (11, "Hips", REST_R), "ForeArm_R": (13, "UpperArm_R", REST_R)}
+
+
+def stage_bones(w):
+    """{pod: world rotation, our frame} (fk.forward_kinematics) -> {proxy bone: local rotation [w, x, y, z]}."""
+    world = {}
+    for name, (pod, _, rest) in STAGE.items():
+        if pod in w:
+            q0, x, y, z = w[pod]
+            world[name] = (q0, -x, y, -z) if rest is None else mul((q0, -x, y, -z), rest)
+    return {n: list(mul(inv(world[STAGE[n][1]]), q) if STAGE[n][1] else q)
+            for n, q in world.items() if STAGE[n][1] is None or STAGE[n][1] in world}
 
 
 def mean(qs):
@@ -110,6 +136,14 @@ class Live:
                                   "spread_deg": None if r["spread_deg"] is None else round(r["spread_deg"], 1)}
                          for i, r in report.items()}
         self.qexp, self.ref = q, calibration.record_reference(t, q)
+
+    def bones(self, now):
+        """The Live stage's bones from our solve (stage_bones), or None before a T-pose."""
+        if not self.ref:
+            return None
+        raw = {i: q for i, (q, t) in self.raw.items() if now - t < STALE_S}
+        j = solve.solve_frame(raw, self.ref, self.qexp, self.skel)["j"]
+        return stage_bones(fk.forward_kinematics(j, self.skel))
 
     def frame(self, now):
         c = self.capturing

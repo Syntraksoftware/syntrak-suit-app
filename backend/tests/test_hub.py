@@ -5,7 +5,7 @@ IMU10 = {10: {"online": True, "quat": (0.06, -0.67, 0.05, -0.74), "status": 0x11
 
 def test_pose_message(hub):
     m = hub.on_angles({1: [10.0, 0.0, 0.0], "frame_cnt": 2516})
-    assert m == {"type": "pose", "frame": 2516, "bones": {"Hips": [1, 0, 0, 0]}, "angles": {"1": [10.0, 0.0, 0.0]}}
+    assert m == {"type": "pose", "frame": 2516, "bones": {"Hips": [1, 0, 0, 0]}, "source": "leo", "angles": {"1": [10.0, 0.0, 0.0]}}
 
 
 def test_old_firmware_packet_has_no_frame(hub):
