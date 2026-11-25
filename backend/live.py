@@ -19,6 +19,7 @@ READY_S = 3.0          # get into position after pressing Capture
 HOLD_S = 2.0
 SQUAT_S = 8.0
 POSES = {"tpose": HOLD_S, "armsdown": HOLD_S, "squat": SQUAT_S}
+HUB_HOLD_S = {1: 5.0, 2: 5.0, 3: 25.0}   # the watch's hold after its 3 s get-ready (calibration_capture.tex): shown as "hold"
 HUB_STEPS = {1: ("tpose", HOLD_S), 2: ("armsdown", HOLD_S), 3: ("squat", 25.0)}   # hub-os cal_capture.c WINDOW: 8, 8, 25 s
 HUB_END_S = 1.0         # the step was left with more than this on its clock: cancelled, not finished
 HUB_GONE_S = 1.0        # no CAL_STATUS for this long (it comes at 5 Hz): the hub stopped calibrating
@@ -78,6 +79,7 @@ class Live:
                 c = self.capturing = {"pose": HUB_STEPS[step][0], "step": step, "samples": {}}
             c["end"] = now + ms_left / 1000         # the hub's clock, refreshed at every status
             c["start"], c["at"], c["ms_left"] = c["end"] - HUB_STEPS[step][1], now, ms_left
+            c["shown"] = c["end"] - HUB_HOLD_S[step]   # say "hold" when the watch does; only the last HOLD_S is kept
 
     def _finish(self):
         c, self.capturing = self.capturing, None
@@ -120,10 +122,11 @@ class Live:
         j = self.ref and solve.solve_frame(raw, self.ref, self.qexp, self.skel)["j"]
         pos = fk.joint_positions(fk.forward_kinematics(j, self.skel), self.skel) if j else {}
         got = {p: bool(self.poses.get(p)) for p in POSES}
-        ready = c and now < c["start"]
+        shown = c and c.get("shown", c["start"])
+        ready = c and now < shown
         cal = {"capturing": c and c["pose"], "by": c and ("watch" if c.get("step") else "app"),
                "phase": c and ("ready" if ready else "hold"),
-               "remaining_s": c and round(max(0.0, (c["start"] if ready else c["end"]) - now), 1), "note": self.note,
+               "remaining_s": c and round(max(0.0, (shown if ready else c["end"]) - now), 1), "note": self.note,
                **got, "reference": "tpose" if self.ref else None,
                "tilt": self.tilt, "arms": self.arms, "legs": self.legs, "uncaptured": self.uncaptured}
         return {"type": "live_pose", "joints": {n: [round(c, 1) for c in p] for n, p in pos.items()},
