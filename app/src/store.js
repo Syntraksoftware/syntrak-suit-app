@@ -5,14 +5,14 @@ export const HISTORY_S = 60;
 const BURST_S = 0.010;
 
 export const initial = () => ({
-  up: false, state: null, sensors: null, pose: null, log: [], history: {},
+  up: false, state: null, sensors: null, pose: null, livePose: null, log: [], history: {},
   files: {}, remark: null, downloads: null, notices: [],
   cal: null, calDone: null,                   // hub-os: the live CAL_STATUS (null when the hub stops sending) · the last result it showed
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
 // the SD listing and remark go too: the next suit (or this one, changed) is asked again
-const suitGone = (s) => ({ ...s, pose: null, sensors: null, history: {}, recSince: null, files: {}, remark: null, cal: null, calDone: null });
+const suitGone = (s) => ({ ...s, pose: null, livePose: null, sensors: null, history: {}, recSince: null, files: {}, remark: null, cal: null, calDone: null });
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
 const NOTICES_MAX = 3;
@@ -49,6 +49,8 @@ export function reduce(s, m) {
       }
       return { ...s, pose: { cur: m, prev: s.pose?.cur ?? m, tCur: t, tPrev: s.pose?.tCur ?? t }, history };
     }
+    case 'live_pose':                           // our own chain (backend/live.py): joint positions, cm
+      return { ...s, livePose: m };
     case 'log': {
       const errors = s.errors + (m.source === 'warn' ? 1 : 0);
       const last = s.log[s.log.length - 1];

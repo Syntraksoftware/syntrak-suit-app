@@ -69,11 +69,11 @@ describe('toasts', () => {
 
 describe('number keys', () => {
   const key = (k, extra = {}) => tabKey({ key: k, target: { tagName: 'BODY' }, ...extra });
-  it('1–8 follow the rail; not with ⌘ or while typing', () => {
+  it('1–9 follow the rail; not with ⌘ or while typing', () => {
     expect(key('1')).toBe('connect');
     expect(key('2')).toBe('live');
-    expect(key('8')).toBe('settings');
-    expect(key('9')).toBeNull();
+    expect(key('9')).toBe('settings');
+    expect(key('0')).toBeNull();
     expect(key('2', { metaKey: true })).toBeNull();
     expect(tabKey({ key: '2', target: { tagName: 'INPUT' } })).toBeNull();
   });

@@ -9,11 +9,12 @@ import Live from './pages/Live.jsx';
 import Calibrate from './pages/Calibrate.jsx';
 import Sensors from './pages/Sensors.jsx';
 import Graphs from './pages/Graphs.jsx';
+import Solver from './pages/Solver.jsx';
 import SdCard from './pages/SdCard.jsx';
 import Log from './pages/Log.jsx';
 import Settings from './pages/Settings.jsx';
 
-const PAGES = { connect: Connect, live: Live, calibrate: Calibrate, sensors: Sensors, graphs: Graphs, sd: SdCard, log: Log, settings: Settings };
+const PAGES = { connect: Connect, live: Live, calibrate: Calibrate, sensors: Sensors, graphs: Graphs, solver: Solver, sd: SdCard, log: Log, settings: Settings };
 const TOAST_MS = { ok: 3500, bad: 7000 };
 
 // Telos's suit chip: the dot is green only while a suit is connected. hub-os: its stage, as on its screen.
@@ -70,7 +71,7 @@ export function Toasts() {
   return <div className="toasts">{notices.map((n) => <Toast key={n.id} n={n} />)}</div>;
 }
 
-// 1–8 open the tabs in rail order; never while typing or with a modifier (⌘1 belongs to the system)
+// 1–9 open the tabs in rail order; never while typing or with a modifier (⌘1 belongs to the system)
 const typing = (e) => e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
 export function tabKey(e) {
   if (typing(e)) return null;

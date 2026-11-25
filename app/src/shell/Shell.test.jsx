@@ -12,7 +12,7 @@ describe('Shell', () => {
     const heads = [...container.querySelectorAll('.rail .rh')].map((e) => e.textContent);
     expect(heads).toEqual(['SUIT', 'RECORDINGS', 'APP']);
     const items = [...container.querySelectorAll('.rail .ri span')].map((e) => e.textContent);
-    expect(items).toEqual(['Connect', 'Live', 'Calibrate', 'Sensors', 'Graphs', 'SD card', 'Log', 'Settings']);
+    expect(items).toEqual(['Connect', 'Live', 'Calibrate', 'Sensors', 'Graphs', 'Our solver', 'SD card', 'Log', 'Settings']);
     expect(container.querySelector('.rail .rsp').nextElementSibling.textContent).toMatch(/Settings/);
     expect(container.querySelector('.rail .ri.on').textContent).toMatch(/Live/);
     expect(container.querySelector('.top .crumb').textContent).toBe('Suit›Live');

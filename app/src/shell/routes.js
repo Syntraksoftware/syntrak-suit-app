@@ -5,6 +5,7 @@ export const ROUTES = [
   { key: 'calibrate', group: 'SUIT', glyph: '◎', label: 'Calibrate' },
   { key: 'sensors', group: 'SUIT', glyph: '◫', label: 'Sensors' },
   { key: 'graphs', group: 'SUIT', glyph: '∿', label: 'Graphs' },
+  { key: 'solver', group: 'SUIT', glyph: '✦', label: 'Our solver' },
   { key: 'sd', group: 'RECORDINGS', glyph: '▤', label: 'SD card' },
   { key: 'log', group: 'APP', glyph: '≡', label: 'Log' },
   { key: 'settings', group: 'APP', glyph: '⚙', label: 'Settings', bottom: true },

@@ -13,7 +13,7 @@ function start() {
   link = createLink();
   link.subscribe((m) => {
     store = reduce(store, m);
-    if (m.type === 'pose') {                      // poses at 20 Hz: let views catch up at 5 Hz
+    if (m.type === 'pose' || m.type === 'live_pose') {   // poses at 20 Hz: let views catch up at 5 Hz
       if (!pending) pending = setTimeout(flush, REFRESH_MS);
     } else flush();
   });
@@ -36,6 +36,7 @@ export function useSuit(select = (s) => s) {
   return select(useSyncExternalStore(subscribe, () => (active ? shown : last.current)));
 }
 export const getPose = () => store.pose;
+export const getLivePose = () => store.livePose;
 export const send = (cmd) => (start(), link.send(cmd));
 /** App-side changes to the store (dismissing a toast), through the same reducer as backend messages. */
 export function dispatch(m) { store = reduce(store, m); flush(); }
