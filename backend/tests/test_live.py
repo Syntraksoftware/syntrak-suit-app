@@ -40,6 +40,10 @@ def test_first_full_frame_is_the_reference_then_joints_follow():
     m = live.frame(0.0)
     assert m["type"] == "live_pose" and m["missing"] == [] and m["cal"]["reference"] == "first frame"
     assert close(m["joints"]["Hand_Left"], (-74.8, 48.7, 0.0))   # T-pose: arms straight out
+    assert len(m["joints"]) == 21                                # 17 BVH joints + 4 End Sites (toes, hands)
+    feet = [m["joints"][n] for n in ("Heel_Left", "Toe_Left", "Heel_Right", "Toe_Right")]
+    assert close(m["joints"]["Heel_Left"], (-10.5, -109.1, 5.0)) and close(m["joints"]["Toe_Left"], (-10.5, -109.1, -14.5))
+    assert all(p[1] == min(q[1] for q in m["joints"].values()) for p in feet)   # flat sole: heel and toe on the floor
     knee = from_axis_angle((1, 0, 0), 70)
     d = {**ARMS_DOWN, 6: knee}                                   # arms down, left knee bent
     feed(live, raws(d), 0.05, flip=True)                         # sign flips change nothing

@@ -182,7 +182,7 @@ class BVHPlayer:
                 in_end_site = True
             elif line.startswith('OFFSET'):
                 parts = line.split()
-                if parent_stack:
+                if parent_stack and not in_end_site:  # End Site的OFFSET不属于父关节（hub-os脚跟后的脚尖）
                     parent_stack[-1].offset = QVector3D(
                         float(parts[1]), float(parts[2]), float(parts[3])
                     )

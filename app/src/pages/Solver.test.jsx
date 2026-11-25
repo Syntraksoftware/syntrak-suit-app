@@ -11,6 +11,14 @@ const cal = { capturing: null, tpose: false, armsdown: false, reference: 'first 
 const live = (over = {}) => reduce(connected, { type: 'live_pose', joints: { Hips: [0, 0, 0] }, missing: [], bad: {}, cal, ...over });
 
 describe('Our solver', () => {
+  it('each foot draws ankle, heel, toe (raw2bvh a5c656b)', async () => {
+    const { BONES } = await vi.importActual('../stage/liveFigure.js');
+    for (const s of ['Left', 'Right']) {
+      expect(BONES).toContainEqual([`Ankle_${s}`, `Heel_${s}`]);
+      expect(BONES).toContainEqual([`Heel_${s}`, `Toe_${s}`]);
+    }
+  });
+
   it('no hub: an empty state with a way forward, no capture buttons', async () => {
     render(<Solver />);
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));

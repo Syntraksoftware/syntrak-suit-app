@@ -1,0 +1,107 @@
+HIERARCHY
+ROOT Hips
+{
+    OFFSET 0.00 0.00 0.00
+    CHANNELS 6 Xposition Yposition Zposition Yrotation Xrotation Zrotation
+    JOINT Hip_Left
+    {
+        OFFSET -10.50 -8.80 0.00
+        CHANNELS 3 Yrotation Xrotation Zrotation
+        JOINT Thigh_Left
+        {
+            OFFSET 0.00 0.00 0.00
+            CHANNELS 3 Yrotation Xrotation Zrotation
+            JOINT Calf_Left
+            {
+                OFFSET 0.00 -45.60 0.00
+                CHANNELS 3 Yrotation Xrotation Zrotation
+                JOINT Ankle_Left
+                {
+                    OFFSET 0.00 -46.70 0.00
+                    CHANNELS 3 Yrotation Xrotation Zrotation
+                    JOINT Heel_Left
+                    {
+                        OFFSET 0.00 -8.00 5.00
+                        CHANNELS 3 Yrotation Xrotation Zrotation
+                        End Site
+                        {
+                            OFFSET 0.00 0.00 -19.50
+                        }
+                    }
+                }
+            }
+        }
+    }
+    JOINT Hip_Right
+    {
+        OFFSET 10.50 -8.80 0.00
+        CHANNELS 3 Yrotation Xrotation Zrotation
+        JOINT Thigh_Right
+        {
+            OFFSET 0.00 0.00 0.00
+            CHANNELS 3 Yrotation Xrotation Zrotation
+            JOINT Calf_Right
+            {
+                OFFSET 0.00 -45.60 0.00
+                CHANNELS 3 Yrotation Xrotation Zrotation
+                JOINT Ankle_Right
+                {
+                    OFFSET 0.00 -46.70 0.00
+                    CHANNELS 3 Yrotation Xrotation Zrotation
+                    JOINT Heel_Right
+                    {
+                        OFFSET 0.00 -8.00 5.00
+                        CHANNELS 3 Yrotation Xrotation Zrotation
+                        End Site
+                        {
+                            OFFSET 0.00 0.00 -19.50
+                        }
+                    }
+                }
+            }
+        }
+    }
+    JOINT Shoulder_Left
+    {
+        OFFSET -4.90 48.70 0.00
+        CHANNELS 3 Yrotation Xrotation Zrotation
+    }
+    JOINT UpperArm_Left
+    {
+        OFFSET -20.50 48.70 0.00
+        CHANNELS 3 Yrotation Xrotation Zrotation
+        JOINT ForeArm_Left
+        {
+            OFFSET -25.90 0.00 0.00
+            CHANNELS 3 Yrotation Xrotation Zrotation
+            End Site
+            {
+                OFFSET -28.40 0.00 0.00
+            }
+        }
+    }
+    JOINT Shoulder_Right
+    {
+        OFFSET 4.90 48.70 0.00
+        CHANNELS 3 Yrotation Xrotation Zrotation
+    }
+    JOINT UpperArm_Right
+    {
+        OFFSET 20.50 48.70 0.00
+        CHANNELS 3 Yrotation Xrotation Zrotation
+        JOINT ForeArm_Right
+        {
+            OFFSET 25.90 0.00 0.00
+            CHANNELS 3 Yrotation Xrotation Zrotation
+            End Site
+            {
+                OFFSET 28.40 0.00 0.00
+            }
+        }
+    }
+}
+MOTION
+Frames: 1536      
+Frame Time: 0.016667
+0.00 0.00 0.00 -7.13 -0.26 -2.01 21.81 0.23 0.38 2.40 -2.18 5.83 -25.82 -3.99 -5.43 0.00 0.00 0.00 0.00 0.00 0.00 36.00 12.21 -14.61 -19.78 -7.39 23.00 51.14 -4.65 -0.96 0.00 0.00 0.00 0.00 0.00 0.00 -1.70 -14.05 40.47 53.25 37.29 62.92 -20.40 -3.80 17.67 5.68 -31.76 -42.63 -3.77 1.17 -53.16 59.04 37.59 7.31
+0.00 0.00 0.00 -7.24 -0.27 -1.98 21.77 0.09 0.42 2.27 -1.81 5.92 -25.61 -4.49 -5.44 0.00 0.00 0.00 0.00 0.00 0.00 35.83 12.19 -14.52 -19.58 -7.41 22.87 51.23 -4.57 -0.96 0.00 0.00 0.00 0.00 0.00 0.00 -1.78 -14.02 40.58 53.15 37.31 63.03 -20.48 -3.68 17.77 5.71 -32.08 -42.69 -3.43 0.78 -53.34 56.87 37.34 5.62
