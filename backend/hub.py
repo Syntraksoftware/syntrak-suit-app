@@ -23,7 +23,7 @@ CMD_NAMES = {0x01: "Start", 0x02: "Stop", 0x03: "List files", 0x04: "Select file
              0x06: "Delete", 0x07: "Set clock", 0x08: "Device info", 0x09: "Save remark", 0x0A: "Download",
              0x0B: "Delete folder", 0x0C: "Start calibration", 0x0D: "Cancel calibration", 0x0E: "Redo step"}
 STATUS = ["ok", "busy", "not now", "SD card problem", "not supported by this hub", "bad parameters"]
-CAL_RESULT = [None, "good", "moved", "unheard", "no_squat"]
+CAL_RESULT = [None, "good", "moved", "unheard", "no_squat", "not_reached"]
 UNSUPPORTED = 4
 
 

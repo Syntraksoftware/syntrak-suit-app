@@ -27,5 +27,5 @@ export function hubStage(s) {
 export function resultText(r) {
   if (!r?.result) return null;
   const pod = POD[r.pod] ?? 'A pod';
-  return { good: 'Good', moved: `${pod} moved`, unheard: `${pod} not heard`, no_squat: 'No squat seen' }[r.result];
+  return { good: 'Good', moved: `${pod} moved`, unheard: `${pod} not heard`, no_squat: 'No squat seen', not_reached: 'T-pose not reached' }[r.result];
 }
