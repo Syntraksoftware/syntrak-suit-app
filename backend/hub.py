@@ -6,12 +6,14 @@ state   on change: scanning, found suits, connection, suit info, recording
 log     one per log line, with a source the Log tab filters on
 cmd_result  hub-os: the hub's answer to every command; a refusal also comes as a log line and a notice
 cal     hub-os: 5 Hz while the hub calibrates or shows the result; {"type": "cal", "gone": True} once it stops
+live_pose  20 Hz: our own raw-to-BVH chain on the pods' raw quaternions (backend/live.py)
 """
 import re
 import struct
 import time
 
 from backend.ble.sensors import SensorData, SENSOR_ID_MIN, SENSOR_ID_MAX
+from backend.live import Live
 
 ONLINE_S = 2.0          # a sensor counts as online if it reported within this many seconds
 RECONNECT_TRIES = 10    # after an unasked-for drop, try this many times, RECONNECT_S apart (server.py)
@@ -83,6 +85,7 @@ class Hub:
         self._frame_at_start = None
         self._cal_at = None                         # monotonic time of the last CAL_STATUS
         self._unsupported_told: set[int] = set()    # commands this hub refused as unsupported, said once
+        self.live = Live()                          # a new suit, or the same one back: calibrate again
 
     # ---- streams
     def on_angles(self, d: dict) -> dict:
@@ -101,6 +104,7 @@ class Hub:
             if s is None or "quat" not in info or len(info["quat"]) < 4:
                 continue
             s.update(*info["quat"][:4], info.get("status", 0))
+            self.live.on_imu(sid, info["quat"][:4], now)
             self._stamp[sid] = now
             self._n_imu[sid] = self._n_imu.get(sid, 0) + 1
 

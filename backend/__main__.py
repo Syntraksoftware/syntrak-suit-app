@@ -23,6 +23,7 @@ from backend.pose.engine import PoseEngine  # noqa: E402
 from backend.server import Server  # noqa: E402
 
 SENSORS_MS = 200        # sensors snapshot at 5 Hz
+LIVE_MS = 50            # our live pose at 20 Hz
 
 
 def guard(fn, what, report):
@@ -101,6 +102,9 @@ def main():
                 server.broadcast(gone)
     timer.timeout.connect(g(tick, "sensors"))
     timer.start(SENSORS_MS)
+    live = QTimer()
+    live.timeout.connect(g(lambda: ble.is_connected() and server.broadcast(hub.live.frame(time.monotonic())), "live pose"))
+    live.start(LIVE_MS)
 
     with loop:
         try:
