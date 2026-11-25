@@ -132,14 +132,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .gc .empty { flex: 1 1 0; min-height: 140px; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 12.5px; background: var(--sunken); border-radius: 8px; text-align: center; padding: 0 20px; }
 .gc .legend { margin: 8px 0 0; }
 /* SD card */
-.sd-ws { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.sd-ws { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(240px, 1fr); }
+.sd-ws > .fig > .fb { display: flex; flex-direction: column; }   /* the file list scrolls inside its panel, never the page */
 .sd-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 .sd-side > .fig { flex: none; }
 .sd-side > .fig:last-child { flex: 1 1 auto; min-height: 0; }   /* Downloads runs to the bottom and scrolls its list */
 .sd-side > .fig:last-child > .fb { overflow: auto; }
 .sd-ws.solo { grid-template-columns: minmax(0, 1fr); }
 .sd-empty { display: flex; align-items: center; justify-content: center; min-height: 0; }
-.tree { overflow: auto; }
+.tree { flex: 1; min-height: 0; overflow: auto; }
+.trow .tname, .dlw, .sd-side .ff .hint { min-width: 0; overflow-wrap: anywhere; }   /* long names wrap, never widen the page */
+.trow .k, .tstate { white-space: nowrap; }
+.sd-side .fh .no, .ask b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask { min-width: 0; }
 .trow { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .trow:hover { background: var(--hover); } .trow.sel { background: var(--sel); font-weight: 600; }
 .trow .tgl { width: 10px; color: var(--muted); } .trow .k { margin-left: auto; color: var(--faint); font-size: 11.5px; }
