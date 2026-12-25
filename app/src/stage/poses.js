@@ -50,13 +50,13 @@ export async function skierCopy() {
   return sk;
 }
 
-/** Arms (and forearms) straight out: 'tpose' to the sides, 'forward' to the front, level. */
+/** Arms (and forearms) straight: 'tpose' out to the sides, 'forward' to the front, 'armsdown' by the sides. */
 export function pose(sk, kind) {
   const bones = bonesOf(sk);
   for (const side of ['Left', 'Right']) {
     const arm = bones.get(`${side}Arm`).getWorldPosition(new THREE.Vector3());
     const out = Math.sign(bones.get(`${side}ForeArm`).getWorldPosition(new THREE.Vector3()).x - arm.x) || 1;
-    const dir = kind === 'tpose' ? new THREE.Vector3(out, 0, 0) : new THREE.Vector3(0, 0, 1);
+    const dir = kind === 'tpose' ? new THREE.Vector3(out, 0, 0) : kind === 'armsdown' ? new THREE.Vector3(out * 0.12, -1, 0) : new THREE.Vector3(0, 0, 1);
     aimBone(bones, `${side}Arm`, `${side}ForeArm`, dir);
     aimBone(bones, `${side}ForeArm`, `${side}Hand`, dir);
   }

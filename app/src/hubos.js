@@ -6,14 +6,18 @@ export const POD = {
   8: 'L shoulder', 9: 'R shoulder', 10: 'L upper arm', 11: 'R upper arm', 12: 'L forearm', 13: 'R forearm',
 };
 
+/** name, what to do, the step's length in ms (hub-os cal_capture.c WINDOW) */
 export const CAL_STEPS = [
-  ['Arms out', 'T-pose: arms straight out to the sides, level. Stay still for 8 s.'],
-  ['Arms down', 'Stand tall, arms down by your sides. Stay still for 8 s.'],
-  ['Squat 3 times', 'Three slow squats within 25 s.'],
+  ['Arms out', 'T-pose: arms straight out to the sides, level. Stay still for 8 s.', 8000],
+  ['Arms down', 'Stand tall, arms down by your sides. Stay still for 13 s.', 13000],
+  ['Squat 3 times', 'Three slow squats within 25 s.', 25000],
 ];
 
 /** DEV_INFO's sw_ver says "hub-os …"; a CAL_STATUS before it says so too. */
 export const isHubOs = (s) => !!(s.cal || s.state?.device?.fw?.startsWith('hub-os'));
+
+/** Leo's firmware calibrates on the watch alone: only then is the Calibrate page of any use. */
+export const onWatch = (s) => !!(s.state?.connected && s.state.device && !isHubOs(s));
 
 /** The hub's stage as its screen shows it; null when no suit is connected. */
 export function hubStage(s) {

@@ -8,6 +8,7 @@ import asyncio
 import errno
 import os
 import sys
+import threading
 import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -80,10 +81,24 @@ def wire(ble, hub, server, files):
     return g
 
 
+def exit_with_parent():
+    """The packaged app holds our stdin open: when it closes, or dies, the read ends and so do we."""
+    def wait():
+        while os.read(0, 1024):
+            pass
+        os._exit(0)
+    threading.Thread(target=wait, daemon=True).start()
+
+
 def main():
+    for out in (sys.stdout, sys.stderr):      # Windows' own code page cannot print our Chinese log lines
+        out.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(prog="python -m backend")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--exit-with-parent", action="store_true", help="stop when stdin closes (the packaged app)")
     args = ap.parse_args()
+    if args.exit_with_parent:
+        exit_with_parent()
 
     app = QApplication(sys.argv)
     loop = qasync.QEventLoop(app)

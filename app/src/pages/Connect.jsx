@@ -6,6 +6,7 @@ import { Fig, Tag, Row, Big, onlineSet } from '../ui.jsx';
 import { go } from '../shell/useRoute.js';
 import { ROOT } from './SdCard.jsx';
 import { folderInfo, sortFolders } from '../sdfiles.js';
+import { onWatch } from '../hubos.js';
 import { NAMES, stateOf } from '../sensors.js';
 
 const SAY = { live: 'sending', stale: 'slow', off: 'off' };
@@ -44,7 +45,7 @@ function Step({ done, title, text }) {
 }
 
 export default function Connect() {
-  const { up, state, sensors, files } = useSuit((s) => s);
+  const s = useSuit((x) => x), { up, state, sensors, files } = s;
   const [picked, setPicked] = useState(null);
   const scanning = !!state?.scanning, connected = !!state?.connected, devices = state?.devices ?? [];
   // only the suit you picked: never fall back to the first one found (that connected on its own)
@@ -88,8 +89,8 @@ export default function Connect() {
             <Big label="LINK" value={sensors?.link ? sensors.link.angle_hz.toFixed(1) : null} unit="/s" />
           </div>
           <div className="acts">
-            <button type="button" className="primary" onClick={() => go('live')}>Go to Live ›</button>
-            <button type="button" onClick={() => go('calibrate')}>Calibrate</button>
+            <button type="button" className="primary" onClick={() => go('live')}>{onWatch(s) ? 'Go to Live ›' : 'Calibrate and record on Live ›'}</button>
+            {onWatch(s) && <button type="button" onClick={() => go('calibrate')}>Calibrate</button>}
             <button type="button" className="right" onClick={() => send({ cmd: 'disconnect' })}>Disconnect</button>
           </div>
           <details className="disc">

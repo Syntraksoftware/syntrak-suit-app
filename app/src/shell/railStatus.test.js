@@ -74,8 +74,9 @@ describe('railStatus', () => {
     expect(rs(base()).sd.glyph).toBe('▤');
   });
 
-  it('Calibrate shows the hub-os step while the hub calibrates', () => {
-    expect(rs(base({ cal: { step: 2 } })).calibrate).toMatchObject({ tone: 'est', pulse: true, badge: 'Step 2/3' });
-    expect(rs(base({ cal: { step: 0 } })).calibrate).toMatchObject({ tone: null, badge: null });
+  it('Live shows the hub-os step while the hub calibrates, still red in a recording', () => {
+    expect(rs(base({ cal: { step: 2 } })).live).toMatchObject({ tone: 'ok', pulse: true, badge: 'Step 2/3' });
+    expect(rs(base({ cal: { step: 2 }, state: { connected: true, recording: true } })).live).toMatchObject({ tone: 'bad', badge: 'Step 2/3' });
+    expect(rs(base({ cal: { step: 0 } })).live).toMatchObject({ badge: '20 Hz' });
   });
 });

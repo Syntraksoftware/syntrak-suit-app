@@ -3,6 +3,7 @@ import { ROUTES, crumb } from './routes.js';
 import { go } from './useRoute.js';
 import { useSuit } from '../useSuit.js';
 import { railStatus } from './railStatus.js';
+import { onWatch } from '../hubos.js';
 
 function Item({ r, on, st }) {
   const n = ROUTES.indexOf(r) + 1;   // its number key (App.jsx tabKey)
@@ -17,8 +18,8 @@ function Item({ r, on, st }) {
 }
 
 export default function Shell({ route, chip, children }) {
-  const rail = railStatus(useSuit((s) => s));   // re-renders at the store's 5 Hz, enough for the REC clock
-  const top = ROUTES.filter((r) => !r.bottom), bottom = ROUTES.filter((r) => r.bottom);
+  const s = useSuit((x) => x), rail = railStatus(s);   // re-renders at the store's 5 Hz, enough for the REC clock
+  const top = ROUTES.filter((r) => !r.bottom && (r.key !== 'calibrate' || onWatch(s))), bottom = ROUTES.filter((r) => r.bottom);
   const [group, label] = crumb(route);
   let lastGroup = null;
   return (

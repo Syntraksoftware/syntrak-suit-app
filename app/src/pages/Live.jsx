@@ -6,6 +6,8 @@ import Stage from '../stage/Stage.jsx';
 import { useSuit, send } from '../useSuit.js';
 import { go } from '../shell/useRoute.js';
 import { posture } from '../posture.js';
+import { isHubOs } from '../hubos.js';
+import { CalStrip, PoseFigure } from './Calibrate.jsx';
 import { Fig, Tag, Seg, Big, Row, Empty, onlineSet } from '../ui.jsx';
 
 const VIEWS = [['front', 'Front'], ['side', 'Side'], ['top', 'Top'], ['free', 'Free'], ['split', 'Front + Side']];
@@ -25,11 +27,12 @@ export function preRecord(off, battery) {
 }
 
 export default function Live({ active = true }) {
-  const { up, state, sensors, pose, recSince } = useSuit((s) => s);   // recSince: the store's clock start, shared with the rail
+  const s = useSuit((x) => x), { up, state, sensors, pose, recSince, cal } = s, hub = isHubOs(s), step = cal?.step;   // recSince: the store's clock start, shared with the rail
   const [view, setView] = useState('front'), [show, setShow] = useState('skin');
   const on = !!state?.connected, online = onlineSet(sensors), off = 13 - online.size;
   const src = pose?.cur?.source, uncal = src === 'ours' && !pose.cur.calibrated;   // hub-os: our solve, needs a T-pose
-  const p = on && pose && !uncal ? posture(pose.cur.bones, online) : { kneeL: null, kneeR: null, lean: null, hipCm: null };
+  const p = on && pose && !uncal && step !== 1 && step !== 2 ?   // steps 1, 2: a provisional figure, no figures from it
+     posture(pose.cur.bones, online) : { kneeL: null, kneeR: null, lean: null, hipCm: null };
   const legsOff = [4, 5, 6, 7].some((sid) => !online.has(sid));
   const dev = state?.device, rec = !!state?.recording, link = sensors?.link, fpp = link?.frames_per_packet;
   const legs = (v) => (legsOff ? '· needs legs' : v);
@@ -61,7 +64,7 @@ export default function Live({ active = true }) {
         {!on ? <Tag tone="warn">Not connected</Tag> : sensors && (
           <>
             <Tag tone={off ? 'warn' : 'ok'}>{off ? `${off} sensors offline` : 'All 13 online'}</Tag>
-            <Tag>Calibrate on the watch</Tag>
+            {!hub && <Tag>Calibrate on the watch</Tag>}
             <Tag>{`${link.angle_hz.toFixed(1)} Hz`}</Tag>
           </>
         )}
@@ -75,14 +78,14 @@ export default function Live({ active = true }) {
         ) : (
           <>
             <button type="button" disabled={!on} onClick={() => send({ cmd: 'sync_time' })}>Sync time</button>
-            <button type="button" className="primary" disabled={!on} onClick={() => record()}>
-              {rec ? '■ Stop recording' : '● Start recording'}<kbd className="key">R</kbd>
+            <button type="button" className={hub && !rec ? undefined : 'primary'} disabled={!on} onClick={() => record()}>
+              {rec ? '■ Stop recording' : '● Start recording'}{(!hub || rec) && <kbd className="key">R</kbd>}
             </button>
           </>
         )}
       </div>
       <div className={`live-ws pad${on ? '' : ' off'}`}>
-        <div className="live-stage">
+        <div className="live-main"><div className="live-stage">
           <Stage view={view} show={show} />
           {on && (
             <div className="over">
@@ -90,8 +93,11 @@ export default function Live({ active = true }) {
               <Seg options={SHOWS} value={show} onChange={setShow} />
             </div>
           )}
-          {on && uncal && (
-            <div className="live-empty"><Empty glyph="✦" title="Calibrate first: double-press the watch key, or use Capture T-pose on Our solver" /></div>
+          {on && uncal && !step && (
+            <div className="live-empty"><Empty glyph="✦" title="The skier appears once you calibrate" /></div>
+          )}
+          {on && (step === 1 || step === 2) && (   // the pose to copy, beside the wearer's own
+            <div className="live-guide"><PoseFigure key={step} kind={step === 1 ? 'tpose' : 'armsdown'} yaw={0} /><span>Copy this pose</span></div>
           )}
           {!on && (
             <div className="live-empty">
@@ -108,7 +114,7 @@ export default function Live({ active = true }) {
               {src && <span data-source={src}>{src === 'ours' ? 'Our solver' : 'Leo’s engine'}</span>}
             </span>
           )}
-        </div>
+        </div>{on && hub && <CalStrip s={s} />}</div>
         {on && (
           <div className="live-side">
             <Fig no="CAPTURE" ti="LIVE" foot={fpp != null && fpp < 0.9 ? <span className="hint">Below 1: packets repeat suit frames</span> : null}>

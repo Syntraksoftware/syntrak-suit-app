@@ -18,7 +18,7 @@ export const BAND_R = { 1: 0.155, 2: 0.088, 3: 0.088, 4: 0.078, 5: 0.078, 6: 0.0
 
 const WEARER_RIGHT = new Set([3, 5, 7, 9, 11, 13]);
 export const LABEL_GAP = 50;
-export const LABEL_W = 196;
+export const LABEL_W = 136;
 const MIN_RATE = 5;       // a sensor sends ~20/s; under this it is stale
 
 /** The suit sends Euler angles unwrapped (505.5° happens); fold them into [-180, 180). */

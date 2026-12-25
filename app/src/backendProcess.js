@@ -4,7 +4,7 @@
 import { BACKEND_URL } from './link.js';
 
 /** 'running' (was already up) | 'started' (we started it and it answered) | 'failed'. */
-export async function ensureBackend({ probe, spawn, everyMs = 500, waitMs = 10000 }) {
+export async function ensureBackend({ probe, spawn, everyMs = 500, waitMs = 30000 }) {
   if (await probe()) return 'running';
   if (!spawn) return 'failed';
   await spawn();
@@ -27,8 +27,9 @@ export function probeBackend(ms = 800) {
   });
 }
 
-/** In Tauri: spawn the backend from the repo root (__REPO_ROOT__, set by vite.config.js) and kill it on close. */
+/** In Tauri, dev only (the packaged app's Rust side starts its own copy: src-tauri/src/lib.rs): spawn the backend from the repo root (__REPO_ROOT__, set by vite.config.js) and kill it on close. */
 export async function tauriSpawn() {
+  if (import.meta.env.PROD) return;
   const { Command } = await import('@tauri-apps/plugin-shell');
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   const child = await Command.create('backend', ['-c', 'exec .venv/bin/python -m backend'], { cwd: __REPO_ROOT__ }).spawn();

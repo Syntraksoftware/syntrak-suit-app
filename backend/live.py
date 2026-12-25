@@ -12,7 +12,7 @@ sample (2-3 slow squats) and add the leg pods' turn about the vertical (mount.le
 keeps its tilt-only mount). Before a T-pose: no figure (joints {}, reference None).
 """
 from backend.raw2bvh import calibration, fk, mount, skeleton, solve
-from backend.raw2bvh.quaternion import align_sign, from_axis_angle, inv, mul, normalize
+from backend.raw2bvh.quaternion import align_sign, from_axis_angle, inv, mul, normalize, vangle
 from backend.raw2bvh.sample_loader import check_raw
 
 READY_S = 3.0          # get into position after pressing Capture
@@ -23,8 +23,10 @@ HUB_HOLD_S = {1: 5.0, 2: 5.0, 3: 25.0}   # the watch's hold after its 3 s get-re
 HUB_STEPS = {1: ("tpose", HOLD_S), 2: ("armsdown", HOLD_S), 3: ("squat", 25.0)}   # hub-os cal_capture.c WINDOW: 8, 8, 25 s
 HUB_END_S = 1.0         # the step was left with more than this on its clock: cancelled, not finished
 HUB_GONE_S = 1.0        # no CAL_STATUS for this long (it comes at 5 Hz): the hub stopped calibrating
+WAIST_TIP_DEG = 15.0    # more than this between T-pose and arms down: the waist pod is loose
 STALE_S = 0.5           # a pod not heard for this long is left out of the frame
 PODS = range(1, 14)
+I = (1.0, 0.0, 0.0, 0.0)
 
 # The Live stage's character (app/src/stage/proxy.js) as our pods drive it: proxy bone -> (pod, proxy parent, rest).
 # The proxy's frame is +Y up, faces +Z, anatomical left at +X; ours is +X right, +Y up, +Z back, faces -Z. The two
@@ -51,6 +53,18 @@ def stage_bones(w):
             world[name] = (q0, -x, y, -z) if rest is None else mul((q0, -x, y, -z), rest)
     return {n: list(mul(inv(world[STAGE[n][1]]), q) if STAGE[n][1] else q)
             for n, q in world.items() if STAGE[n][1] is None or STAGE[n][1] in world}
+
+
+def tilt_only(qexp, raw):
+    """A segment's rotation from the T-pose by gravity alone, no heading: the smallest turn that brings its up axis upright."""
+    return mul(mount.tilt_only_mount(qexp, raw)[0], inv(qexp))
+
+
+def upright_waist(t, a):
+    """Pod 1's T-pose sample with the tilt it has once the arms are down: raising the arms lifts the clothes and tips
+    the waist pod (57 deg measured on 2026-12-22), and a skier's arms are down. Facing stays the T-pose's, as the legs'."""
+    w, _, _, z = mul(t, inv(a))
+    return mul(normalize((w, 0.0, 0.0, z)), a) if w or z else a
 
 
 def mean(qs):
@@ -97,6 +111,8 @@ class Live:
             why = "cancelled" if c["ms_left"] > HUB_END_S * 1000 else None if r == "good" else (r or "no result")
             if why:
                 self.capturing, self.note = None, f"Watch step {c['step']} ({c['pose']}) {why}: not used"
+                if results[0] not in (None, "good"):    # no T-pose: an older one with the new steps draws a bent figure
+                    self.poses, self.ref = {}, None
             else:
                 self._finish()
         if step in HUB_STEPS:
@@ -111,7 +127,7 @@ class Live:
         c, self.capturing = self.capturing, None
         pose, samples = c["pose"], {i: [u for t, u in ts if c["start"] <= t <= c["end"]] for i, ts in c["samples"].items()}
         samples = {i: qs for i, qs in samples.items() if qs}
-        if c.get("step"):
+        if c.get("step") and (pose == "tpose" or self.poses.get("tpose")):   # else the failed T-pose stays said
             self.note = None
         self.poses[pose] = samples if pose == "squat" else {i: mean(qs) for i, qs in samples.items()}
         self.uncaptured[pose] = [i for i in PODS if i not in samples]
@@ -119,6 +135,11 @@ class Live:
         if not t:
             return                                  # arms down and squats wait for a T-pose
         q, self.tilt = dict(self.nominal), {}
+        if a and 1 in t and 1 in a:
+            tip = vangle(mount.gravity_in_chip(t[1]), mount.gravity_in_chip(a[1]))
+            t = {**t, 1: upright_waist(t[1], a[1])}
+            if tip > WAIST_TIP_DEG and not self.note:
+                self.note = f"The waist pod tips {tip:.0f}° when your arms go up. Strap it tight to the hips, under the top."
         for i in t:
             if i in q:
                 q[i], r = mount.tilt_only_mount(self.nominal[i], t[i])
@@ -138,10 +159,16 @@ class Live:
         self.qexp, self.ref = q, calibration.record_reference(t, q)
 
     def bones(self, now):
-        """The Live stage's bones from our solve (stage_bones), or None before a T-pose."""
+        """The Live stage's bones from our solve (stage_bones), or None before a T-pose. In the watch's steps 1 and 2 a
+        provisional figure, so the wearer sees themselves: the waist is drawn upright, as its tilt is known only after step 2."""
+        raw = {i: q for i, (q, t) in self.raw.items() if now - t < STALE_S}
+        step = (self.capturing or {}).get("step")
+        if step == 1:                               # no reference yet: each pod's tilt by gravity on its nominal mount
+            return stage_bones({i: I if i == 1 else tilt_only(self.nominal[i], q) for i, q in raw.items()})
         if not self.ref:
             return None
-        raw = {i: q for i, (q, t) in self.raw.items() if now - t < STALE_S}
+        if step == 2 and 1 in raw:
+            raw[1] = upright_waist(raw[1], self.poses["tpose"][1]) if 1 in self.poses["tpose"] else raw[1]
         j = solve.solve_frame(raw, self.ref, self.qexp, self.skel)["j"]
         return stage_bones(fk.forward_kinematics(j, self.skel))
 

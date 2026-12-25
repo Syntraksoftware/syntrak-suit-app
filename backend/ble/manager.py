@@ -33,6 +33,7 @@ class BleManager(QObject):
     def __init__(self):
         super().__init__()
         self.client: BleakClient | None = None
+        self._write_lock = asyncio.Lock()
         self.connected_addr: str | None = None
         self.NOTIFY_REAL_UUID= NOTIFY_REAL_UUID
         self.NOTIFY_IMU_UUID = NOTIFY_IMU_UUID
@@ -167,7 +168,9 @@ class BleManager(QObject):
         try:
             # 命令特征只声明 'write'(带应答)。response=False 在 Windows 能用，
             # 但 macOS CoreBluetooth 会静默丢弃 → 文件列表/录制/对时全无反应。
-            await self.client.write_gatt_char(self.WRITE_CHAR_UUID, data, response=True)
+            # one at a time: on a Mac, bleak loses the first of two overlapping writes for good (KeyError 21)
+            async with self._write_lock:
+                await self.client.write_gatt_char(self.WRITE_CHAR_UUID, data, response=True)
             return True
         except Exception as e:
             self.sig_log.emit(f"{cmdinfo} command send failed: {str(e)}")

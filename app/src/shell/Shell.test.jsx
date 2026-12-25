@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import App from '../App.jsx';
 import { __setStore } from '../useSuit.js';
 import { initial } from '../store.js';
+
+vi.mock('../stage/poses.js', async (orig) => ({ ...(await orig()), skierCopy: async () => null }));
 
 describe('Shell', () => {
   beforeEach(() => { location.hash = '#/live'; });
@@ -12,7 +14,7 @@ describe('Shell', () => {
     const heads = [...container.querySelectorAll('.rail .rh')].map((e) => e.textContent);
     expect(heads).toEqual(['SUIT', 'RECORDINGS', 'APP']);
     const items = [...container.querySelectorAll('.rail .ri span')].map((e) => e.textContent);
-    expect(items).toEqual(['Connect', 'Live', 'Calibrate', 'Sensors', 'Graphs', 'Our solver', 'SD card', 'Log', 'Settings']);
+    expect(items).toEqual(['Connect', 'Live', 'Sensors', 'Graphs', 'Our solver', 'SD card', 'Log', 'Settings']);   // no Calibrate: that is on Live
     expect(container.querySelector('.rail .rsp').nextElementSibling.textContent).toMatch(/Settings/);
     expect(container.querySelector('.rail .ri.on').textContent).toMatch(/Live/);
     expect(container.querySelector('.top .crumb').textContent).toBe('Suit›Live');
@@ -23,6 +25,19 @@ describe('Shell', () => {
     await act(async () => { fireEvent.click(screen.getByText('Graphs')); });
     expect(location.hash).toBe('#/graphs');
     await waitFor(() => expect(container.querySelector('.top .crumb').textContent).toBe('Suit›Graphs'));  // hashchange is async
+  });
+});
+
+describe('Calibrate page', () => {
+  it('is only there for the firmware that calibrates on the watch; otherwise it leads to Live', async () => {
+    const { container } = render(<App />);
+    const st = (fw) => ({ ...initial(), up: true, state: { connected: true, device: { fw } } });
+    const has = () => [...container.querySelectorAll('.rail .ri span')].some((e) => e.textContent === 'Calibrate');
+    await act(async () => __setStore(st('SW_V1.0_202608')));
+    expect(has()).toBe(true);
+    await act(async () => { __setStore(st('hub-os 0.3')); location.hash = '#/calibrate'; dispatchEvent(new HashChangeEvent('hashchange')); });
+    expect(has()).toBe(false);
+    await waitFor(() => expect(location.hash).toBe('#/live'));
   });
 });
 

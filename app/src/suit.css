@@ -38,6 +38,21 @@
 .live-stage .foot { position: absolute; left: 16px; bottom: 12px; display: flex; gap: 12px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .live-stage .foot .rec { color: var(--bad); font-weight: 600; }
 .live-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(247, 246, 247, 0.72); }
+.live-main { display: flex; flex-direction: column; min-height: 0; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+.live-main .live-stage { flex: 1; border: 0; border-radius: 0; }
+.live-guide { position: absolute; right: 16px; top: 56px; width: clamp(112px, 20%, 220px); aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 10px rgba(19, 24, 64, 0.14); }
+.live-guide .posefig { bottom: 26px; }
+.live-guide > span { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 12.5px; font-weight: 600; pointer-events: none; }
+.cal-strip { flex: none; padding: 14px 16px; background: var(--surface, #fff); border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.cal-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; } .cal-top b { font-size: 14px; }
+.cal-top b.big { font-size: clamp(20px, 2.2vw, 32px); line-height: 1.2; font-variant-numeric: tabular-nums; } .cal-top b.warn { color: var(--warn); } .cal-top button { flex: none; min-width: 88px; }
+.cal-top .acts { display: flex; gap: 8px; flex: none; margin: 0; }
+.cal-segs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 12.5px; }
+.cal-seg { display: grid; gap: 4px; align-content: start; color: var(--muted); } .cal-seg.now { color: var(--ink); }
+.cal-seg .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .cal-seg .bar i { display: block; height: 100%; background: var(--ink); transition: width 0.2s linear; }
+.cal-seg.good .bar i { background: var(--ok); } .cal-seg.bad .bar i { background: var(--warn); } .cal-seg.bad .res { color: var(--warn); font-weight: 600; }
+.cal-seg .lbl { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .cal-seg .bar i { transition: none; } }
 .live-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; }
 .live-side > .fig { flex: none; }
 .live-side .kv { font-size: 12.5px; padding: 4px 0; }
@@ -92,7 +107,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .suitfig .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--faint); font-size: 12.5px; }
 .leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .leaders path { fill: none; stroke: rgba(19, 24, 64, 0.25); }
-.slab { position: absolute; width: 196px; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; transform: translateY(-50%); text-align: left; display: block; }
+.slab { position: absolute; width: 136px; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; transform: translateY(-50%); text-align: left; display: block; }
 .slab b { display: block; font-size: 12.5px; font-weight: 600; } .slab span { font-size: 11px; color: var(--muted); }
 .slab.stale span { color: var(--warn); } .slab.off b, .slab.off span { color: var(--faint); }
 .slab:hover { border-color: var(--ink); background: var(--panel); } .slab.sel { border-color: var(--est); box-shadow: 0 0 0 1px var(--est); }
@@ -105,8 +120,6 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .page > .pad { display: grid; overflow: auto; }   /* a short window scrolls the tab instead of cutting it off */
 /* Calibrate */
 .tag.bad { color: var(--bad); border-color: currentColor; font-weight: 600; }
-.cal-hub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.pods { display: flex; flex-wrap: wrap; gap: 6px; }
 .stp p.warn { color: var(--warn); } .stp button { margin-top: 6px; }
 .cal-ws { display: grid; grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1fr); }
 .cal-poses { display: contents; }   /* the two pose cards sit straight in the three-column grid */

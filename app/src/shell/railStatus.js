@@ -33,7 +33,7 @@ export function railStatus(s, now = Date.now()) {
       if (off > 0) set('calibrate', { tone: 'warn', badge: `${off} off` });
       set('sensors', off > 0 ? { tone: 'warn', badge: `${13 - off}/13` } : { badge: '13/13' });
     }
-    if (s.cal?.step) set('calibrate', { tone: 'est', pulse: true, badge: `Step ${s.cal.step}/3` });   // hub-os calibrating
+    if (s.cal?.step) set('live', { pulse: true, badge: `Step ${s.cal.step}/3` });   // hub-os calibrating; red still says recording
   }
 
   const tasks = s.downloads?.tasks ?? [];

@@ -19,6 +19,12 @@ Syntrak 套装上位机：Python 后端（BLE、协议、SD 卡、Leo 的姿态�
 - 只开后端：`.venv/bin/python -m backend`（`ws://127.0.0.1:8765`）；观察：`.venv/bin/python tools/ws_tail.py --connect`
 - 测试：`.venv/bin/python -m pytest -q`（后端）、`cd app && npm test`（App）
 
+## Release
+- Build an installer on this machine: `.venv/bin/python packaging/build.py 0.2.0` → `release/` (Mac `.dmg` or Windows setup `.exe`; the Python backend is inside, nothing else to install). Needs `requirements.txt`, `pyinstaller`, `npm ci` in `app/` and Rust.
+- Publish both systems: `git tag v0.2.0 && git push origin v0.2.0`, from any branch. `.github/workflows/release.yml` runs the backend tests, builds, and puts the files on this repo's Releases page. No version bump, changelog, draft or signing key.
+- The builds are not notarised or signed: on a Mac, open it once, then System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway.
+- Packaged app's backend log: `~/Library/Logs/com.syntrak.suit/backend.log` (Mac), `%LOCALAPPDATA%\com.syntrak.suit\logs\backend.log` (Windows).
+
 ## 项目功能
 - BLE：扫描、连接 ESP32-S3 主控、订阅角度与传感器通道、录制、对时
 - 实时：13 个传感器的角度经 Leo 的算法驱动 Telos 滑雪人；传感器状态、角度曲线、日志

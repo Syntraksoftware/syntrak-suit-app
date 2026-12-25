@@ -206,7 +206,8 @@ class Hub:
         self.lost = {**self.lost, "attempt": 0, "gave_up": False}
 
     def set_device(self, hw: str, fw: str, name: str, battery: int):
-        self._device = {"hw": hw, "fw": fw, "name": name, "battery": max(0, min(100, battery))}
+        self._device = {"hw": hw, "fw": fw, "name": name, 
+                        "battery": None if battery <= 0 and "hub-os" in fw else min(100, max(0, battery))}   # hub-os can't measure it yet: 0
 
     def set_recording(self, on: bool):
         self._recording = bool(on)

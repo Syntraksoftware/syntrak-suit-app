@@ -192,16 +192,58 @@ def test_the_watchs_calibration_captures_the_last_2_s_of_each_hold_and_the_squat
 def test_a_moved_cancelled_or_dropped_watch_step_is_not_used(hub):
     live = hub.live
     hold(live, {}, "tpose", 0.0)
-    before = dict(live.poses["tpose"])
+    assert live.ref
     t = watch(hub, 10.0, 1, lambda e: ARMS_DOWN, NOMINAL)
     hub.on_cal_status(cal_status(2, 8000, 0x1FFF, 0, 0, (2, 0, 0)), now=t)       # step 1: moved
-    assert live.poses["tpose"] == before and live.frame(t)["cal"]["note"] == "Watch step 1 (tpose) moved: not used"
+    assert not live.ref and not live.poses                                       # and no older T-pose in its place
+    assert live.frame(t)["cal"]["note"] == "Watch step 1 (tpose) moved: not used"
     hub.on_cal_status(cal_status(0, 0, 0x1FFF, 0, 0, (2, 0, 0)), now=t + 4)      # cancelled in step 2's hold
     assert live.capturing is None and "armsdown" not in live.poses
     assert live.frame(t + 4)["cal"]["note"] == "Watch step 2 (armsdown) cancelled: not used"
     watch(hub, 20.0, 3, lambda e: {}, NOMINAL, stop_ms=20000)                     # the hub goes quiet
     assert live.frame(25.0)["cal"]["capturing"] == "squat"
     assert live.frame(26.2)["cal"]["note"] == "Watch step 3 (squat) stopped: not used" and "squat" not in live.poses
+
+
+def test_a_failed_t_pose_stays_said_and_its_redo_completes_the_calibration(hub):
+    live, down = hub.live, lambda e: ARMS_DOWN
+    t = watch(hub, 0.0, 1, down, NOMINAL)
+    t = watch(hub, t, 2, down, NOMINAL, (2, 0, 0))
+    t = watch(hub, t, 3, lambda e: squat(70 * math.sin(math.pi * e / 6) ** 2), NOMINAL, (2, 1, 0))
+    hub.on_cal_status(cal_status(0, 0, 0x1FFF, 0, 3, (2, 1, 1)), now=t)
+    assert not live.ref and live.note == "Watch step 1 (tpose) moved: not used"
+    t = watch(hub, t + 5, 1, lambda e: {}, NOMINAL, (0, 1, 1))
+    hub.on_cal_status(cal_status(0, 0, 0x1FFF, 0, 0, (1, 1, 1)), now=t)
+    assert live.ref and live.note is None and live.arms and live.legs
+
+
+def test_a_waist_pod_tipped_by_raised_arms_does_not_lean_the_figure(hub):
+    """2026-12-22: the top rides up in the T-pose and tips pod 1 by 57 deg; the figure then stood leaning back."""
+    live, tip, turn = hub.live, from_axis_angle((1, 0, 0), 57), from_axis_angle((0, 1, 0), 40)
+    t = watch(hub, 0.0, 1, lambda e: {1: tip}, NOMINAL)
+    t = watch(hub, t, 2, lambda e: {i: mul(turn, ARMS_DOWN.get(i, I)) for i in range(1, 14)}, NOMINAL, (1, 0, 0))
+    feed(live, raws({i: ARMS_DOWN.get(i, I) for i in range(1, 14)}), t)
+    b = live.bones(t)                                               # step 2 already shows the wearer, upright
+    assert angle_between(b["Hips"], I) < 1e-6 and angle_between(b["UpperArm_L"], I) < 1e-6
+    hub.on_cal_status(cal_status(3, 25000, 0x1FFF, 0, 0, (1, 1, 0)), now=t)
+    assert "tips 57°" in live.note
+    feed(live, raws({i: ARMS_DOWN.get(i, I) for i in range(1, 14)}), t)
+    assert angle_between(live.bones(t)["Hips"], I) < 1e-6           # upright, facing as in the T-pose
+
+
+def test_step_1_shows_the_wearer_by_gravity_before_any_reference(hub):
+    """Any heading, nominal mounts: arms down, then out, and a bent knee are drawn as they are."""
+    from backend.raw2bvh.quaternion import rotate_vector
+    live = hub.live
+    world = lambda b, n: rotate_vector(b[n], (0, -1, 0))            # noqa: E731  Hips is the identity
+    hub.on_cal_status(cal_status(1, 8000, 0x1FFF, 0, 0, (0, 0, 0)), now=0.0)
+    feed(live, raws({**ARMS_DOWN, 4: from_axis_angle((1, 0, 0), 60), 1: from_axis_angle((1, 0, 0), 57)}), 0.0)
+    b = live.bones(0.0)
+    assert angle_between(b["Hips"], I) < 1e-6 and close(world(b, "UpperArm_L"), (0, -1, 0), 1e-3)
+    assert close(world(b, "Thigh_L"), (0, -0.5, 0.866), 1e-3)
+    feed(live, raws({}), 0.1)
+    b = live.bones(0.1)
+    assert close(world(b, "UpperArm_L"), (1, 0, 0), 1e-3) and close(world(b, "UpperArm_R"), (-1, 0, 0), 1e-3)
 
 
 def test_hub_os_live_stage_uses_our_solve_in_the_proxy_frame(hub):

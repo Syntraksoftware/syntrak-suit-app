@@ -4,6 +4,7 @@ import Live, { preRecord } from './Live.jsx';
 import { __setStore, send } from '../useSuit.js';
 import { initial } from '../store.js';
 
+vi.mock('../stage/poses.js', async (orig) => ({ ...(await orig()), skierCopy: async () => null }));
 vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
 
 const sensorsMsg = (online) => ({
@@ -123,18 +124,58 @@ describe('Live', () => {
     expect(stage.show).toBe('bones');
   });
 
-  it('the stage says whose algorithm drives it; hub-os before a T-pose shows Calibrate first', async () => {
+  it('the stage says whose algorithm drives it; hub-os before a T-pose asks for a calibration', async () => {
     const { container } = render(<Live />);
     const leo = { bones: {}, angles: {}, source: 'leo' };
     await act(async () => __setStore({ ...connected, pose: { cur: leo, prev: leo, tCur: 0, tPrev: 0 } }));
     expect(container.querySelector('[data-source]').textContent).toBe('Leo’s engine');
-    expect(screen.queryByText(/Calibrate first/)).toBeNull();
+    expect(screen.queryByText(/appears once you calibrate/)).toBeNull();
     const ours = { bones: {}, angles: {}, source: 'ours', calibrated: false };
     await act(async () => __setStore({ ...connected, pose: { cur: ours, prev: ours, tCur: 0, tPrev: 0 } }));
     expect(container.querySelector('[data-source]').textContent).toBe('Our solver');
-    expect(screen.getByText(/Calibrate first/)).toBeTruthy();
+    expect(screen.getByText(/appears once you calibrate/)).toBeTruthy();
     expect(container.querySelector('[data-fig="lean"] b').textContent).not.toMatch(/°/);   // no stance from an uncalibrated pose
     await act(async () => __setStore({ ...connected, pose: { cur: { ...ours, calibrated: true }, prev: ours, tCur: 0, tPrev: 0 } }));
-    expect(screen.queryByText(/Calibrate first/)).toBeNull();
+    expect(screen.queryByText(/appears once you calibrate/)).toBeNull();
+  });
+
+  it('hub-os: calibrates beside the stage, also while recording, with the step on the stage', async () => {
+    send.mockClear();
+    const r = { result: null, pod: null }, s = { ...connected, state: { ...connected.state, recording: true, device: { ...connected.state.device, fw: 'hub-os 0.3' } } };
+    const { container } = render(<Live />);
+    await act(async () => __setStore(s));
+    expect(screen.queryByText('Calibrate on the watch')).toBeNull();
+    screen.getByRole('button', { name: 'Calibrate now' }).click();
+    expect(send).toHaveBeenCalledWith({ cmd: 'cal_start' });
+    const cal = { type: 'cal', step: 1, ms_left: 4000, online: [], moving: [13], squats: 0, results: [r, r, r] };
+    await act(async () => __setStore({ ...s, cal }));
+    const strip = container.querySelector('.live-main .cal-strip');      // in the figure's own panel
+    expect(strip.querySelector('[role="status"]').textContent).toBe('4 s left · R forearm moving');
+    expect(strip.querySelector('.now .bar i').style.width).toBe('50%');
+    expect(container.querySelector('.live-guide')).toBeTruthy();
+    await act(async () => __setStore({ ...s, cal: { ...cal, ms_left: 7000 } }));
+    expect(strip.querySelector('[role="status"]').textContent).toBe('Arms out, get into position');
+    await act(async () => __setStore({ ...s, cal: { ...cal, step: 3, squats: 1 } }));
+    expect(container.querySelector('.live-guide')).toBeNull();
+    screen.getByRole('button', { name: 'Cancel calibration' }).click();
+    expect(send).toHaveBeenCalledWith({ cmd: 'cal_cancel' });
+  });
+
+  it('hub-os: Record and calibrate starts the recording, then the steps once the hub records', async () => {
+    send.mockClear();
+    const s = { ...connected, state: { ...connected.state, device: { ...connected.state.device, fw: 'hub-os 0.3' } } };
+    const { container } = render(<Live />);
+    await act(async () => __setStore(s));
+    await act(async () => screen.getByRole('button', { name: 'Record and calibrate' }).click());
+    expect(send.mock.calls).toEqual([[{ cmd: 'record', on: true }]]);
+    await act(async () => __setStore({ ...s, state: { ...s.state, recording: true } }));
+    expect(send.mock.calls).toEqual([[{ cmd: 'record', on: true }], [{ cmd: 'cal_start' }]]);
+    // the results name the pod, and one step can be done again
+    const results = [{ result: 'moved', pod: 13 }, { result: 'good', pod: null }, { result: 'no_squat', pod: null }];
+    await act(async () => __setStore({ ...s, cal: { type: 'cal', step: 0, ms_left: 0, online: [], moving: [], squats: 0, results } }));
+    expect([...container.querySelectorAll('.cal-seg .res')].map((e) => e.textContent)).toEqual(['R forearm moved', 'Good', 'No squat seen']);
+    expect(container.querySelector('.cal-strip [role="status"]').textContent).toMatch(/Press Redo step 1/);
+    screen.getByRole('button', { name: 'Redo step 1' }).click();
+    expect(send).toHaveBeenLastCalledWith({ cmd: 'cal_redo', step: 1 });
   });
 });

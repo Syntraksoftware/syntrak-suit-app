@@ -52,7 +52,6 @@ export default function Sensors({ params }) {
     <div className="page">
       <div className="sub">
         {on ? <Tag tone={online.size < 13 ? 'warn' : 'ok'}>{`${online.size} of 13 sending`}</Tag> : <Tag tone="warn">Not connected</Tag>}
-        <Tag>Calibrate on the watch</Tag>
       </div>
       <div className="sens-ws pad">
         <Fig no="SUIT" ti={on ? `${online.size} OF 13 SENDING` : ''} className="suitcard"

@@ -30,6 +30,28 @@ def test_old_firmware_packet_has_no_frame_cnt(qapp):
     assert got and "frame_cnt" not in got[0]
 
 
+def test_commands_never_overlap_on_the_link(qapp):
+    """bleak on a Mac keeps one pending write per characteristic: a second one before the first ends loses it."""
+    import asyncio
+    from backend.ble.manager import BleManager
+
+    class Client:
+        is_connected, busy, sent = True, False, 0
+
+        async def write_gatt_char(self, *a, **k):
+            assert not self.busy
+            self.busy = True
+            await asyncio.sleep(0.01)
+            self.busy, self.sent = False, self.sent + 1
+
+    async def go():
+        m = BleManager()
+        m.client = Client()
+        assert await asyncio.gather(*(m.send_command(b"x", "Calibration") for _ in range(3))) == [True] * 3
+        assert m.client.sent == 3
+    asyncio.run(go())
+
+
 def test_a_cancelled_connect_leaves_no_half_open_link(qapp, monkeypatch):
     """Stop trying / Disconnect cancel a reconnect attempt in flight: the half-made link is closed, no drop reported."""
     import asyncio

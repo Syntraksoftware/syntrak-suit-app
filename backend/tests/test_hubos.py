@@ -68,8 +68,9 @@ def test_hub_os_from_sw_ver(hub):
     assert not hub.hub_os
     hub.set_device("HW_V0.1", "V1.2.3", "Syntrak", 50)
     assert not hub.hub_os
+    assert hub.state()["device"]["battery"] == 50
     hub.set_device("HW_V0.1", "hub-os 0.3.0", "Syntrak", 0)
-    assert hub.hub_os
+    assert hub.hub_os and hub.state()["device"]["battery"] is None      # 0 is "not measured", not flat
 
 
 def _cal_cmd(hub, fw, msg):

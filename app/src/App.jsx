@@ -3,7 +3,7 @@ import Shell from './shell/Shell.jsx';
 import { ROUTES } from './shell/routes.js';
 import { useRoute, go } from './shell/useRoute.js';
 import { useSuit, PageActive, send, dispatch } from './useSuit.js';
-import { isHubOs, hubStage } from './hubos.js';
+import { isHubOs, hubStage, onWatch } from './hubos.js';
 import Connect from './pages/Connect.jsx';
 import Live from './pages/Live.jsx';
 import Calibrate from './pages/Calibrate.jsx';
@@ -93,6 +93,8 @@ export default function App() {
   // errors seen = errors counted while the Log tab is on screen
   const errors = useSuit((s) => s.errors);
   useEffect(() => { if (key === 'log') dispatch({ type: 'log_seen' }); }, [key, errors]);
+  const calPage = useSuit(onWatch);
+  useEffect(() => { if (key === 'calibrate' && !calPage) go('live'); }, [key, calPage]);   // hub-os calibrates on Live
   const open = visited.includes(key) ? visited : [...visited, key];
   return (
     <Shell route={key} chip={<Chip />}>
