@@ -49,6 +49,8 @@ describe('Log', () => {
     expect(err.classList.contains('err')).toBe(true);
     expect(err.querySelector('.lt').textContent).toBe('ERROR');
     expect(err.querySelector('.rep').textContent).toBe('×5');
+    expect(err.querySelector('b').textContent).toBe("Couldn't connect to the suit");
+    expect(err.querySelector('.orig').textContent).toBe("Couldn't connect: timeout");      // what search and export use
     expect(ok.classList.contains('err')).toBe(false);
     expect(ok.querySelector('.rep')).toBeNull();
   });

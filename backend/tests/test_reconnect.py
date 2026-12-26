@@ -357,3 +357,22 @@ def test_notices_say_only_what_the_ack_means(hub, monkeypatch):
     asyncio.run(main())
     texts = [m["text"] for m in server.sent if m["type"] == "notice"]
     assert texts == ["Clock sent to the suit", "Sent this Mac's time to the suit", "Remark sent to the suit"]
+
+
+def test_connect_pressed_twice_is_one_attempt_and_another_suit_or_disconnect_ends_it(hub):
+    for second, connected, tries in (("AA", ["AA"], ["AA"]), ("BB", ["BB"], ["AA", "BB"]), (None, [], ["AA"])):
+        suit = SlowSuit(hub)
+        server = server_for(hub, suit)
+
+        async def main():
+            server._command('{"cmd": "connect", "address": "AA"}')
+            while not suit.tries:
+                await asyncio.sleep(0)
+            server._command('{"cmd": "disconnect"}' if second is None else '{"cmd": "connect", "address": "%s"}' % second)
+            for _ in range(5):
+                await asyncio.sleep(0)
+            suit.release.set()
+            await settle(server)
+        asyncio.run(main())
+        assert (suit.connected, suit.tries) == (connected, tries), second
+        hub.set_connected(None)

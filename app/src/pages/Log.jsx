@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
 import { Fig, Seg, Row, Empty } from '../ui.jsx';
+import { explain } from '../logline.js';
 
 const SOURCES = [['all', 'All'], ['suit', 'Suit'], ['files', 'Files'], ['firmware', 'Firmware'], ['warn', 'Errors'], ['debug', 'Debug']];
 const clock = (at) => (at ? new Date(at).toLocaleTimeString('en-GB', { hour12: false }) : '');
@@ -21,6 +22,20 @@ const stamp = (at) => (at ? `${new Date(at).toLocaleDateString('sv-SE')} ${clock
 export function sessionLabel({ name, end }) {
   const m = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)(\d\d)/.exec(name);
   return m ? `${day(new Date(+m[1], m[2] - 1, +m[3]))} · ${m[4]}:${m[5]} to ${clock(end).slice(0, 5)}` : name;
+}
+
+/** One line. An error leads with what happened and what to do; the original line stays under it, small. */
+function Line({ l }) {
+  const err = l.source === 'warn', say = err ? explain(l.line) : null;
+  const rep = l.n > 1 && <span className="rep">{`×${l.n}`}</span>;
+  return (
+    <div className={`ll${err ? ' err' : ''}`}>
+      <span className="tm" title={stamp(l.at)}>{clock(l.at)}</span>
+      <span className={`lt src-${l.source}`}>{err ? 'ERROR' : l.source.toUpperCase()}</span>
+      {say ? <span className="lm"><b>{say.title}</b>{rep}{say.next && <span className="next">{say.next}</span>}<span className="orig">{l.line}</span></span>
+        : <span className="lm">{l.line}{rep}</span>}
+    </div>
+  );
 }
 
 export default function Log({ active = true }) {
@@ -66,7 +81,7 @@ export default function Log({ active = true }) {
           {!atEnd && <button type="button" className="read" onClick={toEnd}>Jump to latest ↓</button>}
         </>}>
           <div ref={box} onScroll={onScroll} className={`logb${shown.length ? '' : ' empty'}`}>
-            {shown.map((l, i) => <div key={i} className={`ll${l.source === 'warn' ? ' err' : ''}`}><span className="tm" title={stamp(l.at)}>{clock(l.at)}</span><span className={`lt src-${l.source}`}>{l.source === 'warn' ? 'ERROR' : l.source.toUpperCase()}</span><span className="lm">{l.line}{l.n > 1 && <span className="rep">{`×${l.n}`}</span>}</span></div>)}
+            {shown.map((l, i) => <Line key={i} l={l} />)}
             {!shown.length && pick && <p className="hint">{old ? 'No lines match' : 'Reading the saved log…'}</p>}
             {!shown.length && !pick && <Empty glyph="≡" title="Nothing logged yet">Lines appear here as the backend and the suit talk: connects, files, firmware messages, errors.</Empty>}
           </div>

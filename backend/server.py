@@ -56,6 +56,7 @@ class Server:
         self._server = None
         self._tasks = set()
         self._reconnecting = None   # the one reconnect loop, so stopping it also stops an attempt in flight
+        self._connecting = (None, None)   # the person's own connect: address, task
         self._auto_sync = None      # the clock set after a connect, dropped if the link goes first
 
     async def start(self, host: str = "127.0.0.1", port: int = 8765):
@@ -92,10 +93,17 @@ class Server:
             cmd = msg["cmd"]
             if cmd in ("scan", "connect", "disconnect"):
                 address = msg["address"] if cmd == "connect" else None
+                going, attempt = self._connecting
+                under_way = attempt is not None and not attempt.done()
+                if under_way and address == going:      # pressed again: a second attempt would only fail
+                    return
                 # stop any reconnecting; Disconnect or Connect ends the current link, so that drop is asked for
                 self.hub.user_took_over(drops=cmd != "scan")
                 self.broadcast(self.hub.state())
-                stopping = self._stop_reconnecting()
+                stopping = [self._stop_reconnecting()]
+                if under_way and cmd != "scan":         # another suit, or Disconnect: drop this attempt first
+                    attempt.cancel()
+                    stopping.append(attempt)
             if cmd == "scan":
                 job = self._after(stopping, self.suit.start_scan)
             elif cmd == "connect":
@@ -155,7 +163,9 @@ class Server:
         except (ValueError, KeyError, TypeError) as e:     # JSONDecodeError is a ValueError
             self.broadcast(self.hub.log(f"Command error, ignored: {str(raw)[:120]} ({type(e).__name__})"))
             return
-        self._spawn(job)
+        task = self._spawn(job)
+        if cmd == "connect":
+            self._connecting = (address, task)
 
     def _spawn(self, job):
         task = asyncio.ensure_future(job)
@@ -164,10 +174,9 @@ class Server:
         return task
 
     async def _after(self, stopping, start):
-        """Run the person's own scan/connect/disconnect once a cancelled reconnect attempt has unwound,
+        """Run the person's own scan/connect/disconnect once cancelled attempts have unwound,
         so two connect_device calls never overlap."""
-        if stopping is not None:
-            await asyncio.gather(stopping, return_exceptions=True)
+        await asyncio.gather(*filter(None, stopping), return_exceptions=True)
         await start()
 
     async def _told(self, job, ok=None, fail=None):

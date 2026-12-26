@@ -174,17 +174,14 @@ class DownloadTask(QObject):
 
     def on_batch_end(self, next_offset: int):
         """收到批次结束通知：如果还没下载完，立即请求下一批（不等待超时）"""
-        if self.status != DownloadStatus.DOWNLOADING:
+        # none of this file is here yet: it is the end of the file before. Asking again would bring a second "no such
+        # file" for one that is missing, and that would fail the file after it (a lost reply is the timeout's job)
+        if self.status != DownloadStatus.DOWNLOADING or self.total_size == 0:
             return
-        # 如果ESP32说的next_offset和我们已下载的一致，且还没完成，立即继续
-        if next_offset == self.received_size and self.received_size < self.total_size:
-            self._request_batch()
-        elif next_offset < self.received_size:
-            # 重复的批次结束通知，忽略
-            pass
-        else:
-            # offset不一致，可能丢块了，重传当前偏移量
-            self._request_batch()
+        # next_offset behind us: a repeated notice. Otherwise ask for the rest, counted like a timeout (data resets the
+        # count), so a hub that keeps ending without sending what we need fails the file instead of looping for ever
+        if next_offset >= self.received_size:
+            self._on_timeout()
 
     def _finish_download(self):
         self._timeout_timer.stop()

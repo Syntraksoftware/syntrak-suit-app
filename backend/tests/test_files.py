@@ -215,6 +215,7 @@ def test_bluetooth_save_brings_the_unlisted_files_and_the_calibration(qapp, tmp_
             told += not f.on_refused(0x05, 5)                           # no such file
         else:
             f.on_chunk(chunk(len(data), 0, data))
+            f.on_batch_end(len(data))                                   # comes when the next file is already asked for
     assert told == 0                                                    # a .cal it never had is nothing to report
     assert {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()} == {
         p.removeprefix("/sdcard/Syntrak_records/") for p in card}
@@ -260,3 +261,13 @@ def test_no_save_while_the_watch_records(tmp_path):
     f.recording = lambda: True
     with pytest.raises(OSError, match="recording"):
         f.save(f"{DAY}/1")
+
+
+def test_a_hub_that_ends_without_the_rest_fails_the_file_instead_of_looping(qapp, tmp_path):
+    sent = []
+    f = Files(send=sent.append, download_dir=str(tmp_path))
+    f.download("/sdcard/x/5.bvh")
+    f.on_chunk(chunk(100, 0, b"HI"))
+    for _ in range(50):
+        f.on_batch_end(100)
+    assert one(f)["status"] == "failed" and len(sent) < 15
