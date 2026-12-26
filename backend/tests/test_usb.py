@@ -3,6 +3,7 @@ import asyncio
 import os
 import sys
 import threading
+import zlib
 
 import pytest
 
@@ -21,15 +22,17 @@ CARD = {f"{ROOT}/20261222/143329.raw": RAW, f"{ROOT}/20261222/143329.imu": b"imu
 
 
 class Watch:
-    def __init__(self, damage=0, silent=False):
+    def __init__(self, damage=0, silent=False, hexed=False):
         self.master, slave = pty.openpty()
         tty.setraw(slave)
         self.location, self._slave = os.ttyname(slave), slave
-        self.damage, self.silent, self.gets = damage, silent, []
+        self.damage, self.silent, self.hexed, self.gets = damage, silent, hexed, []
         threading.Thread(target=self.run, daemon=True).start()
 
     def say(self, text):
-        data = text.encode() + b"\n"
+        self.put(text.encode() + b"\n")
+
+    def put(self, data):
         while data:
             data = data[os.write(self.master, data[:512]):]
 
@@ -56,6 +59,12 @@ class Watch:
         else:
             self.gets.append(path)
             data = CARD[path]
+            if not self.hexed:
+                hit = self.damage and len(data) > 240
+                self.damage -= bool(hit)
+                self.say(f"#BIN {len(data)}")
+                self.put(data[:-1] + bytes([data[-1] ^ 1]) if hit else data)
+                return self.say(f"\n#END {zlib.crc32(data):08x}")
             self.say(f"#FILE {len(data)}")
             for i in range(0, len(data), 240):
                 if self.damage and i == 240:
@@ -79,8 +88,9 @@ def files(watch, tmp_path, sent=None):
     return f
 
 
-def test_a_whole_recording_over_the_cable(qapp, tmp_path):
-    watch = Watch(damage=1)
+@pytest.mark.parametrize("hexed", (False, True), ids=("bytes", "hex: hub-os 9db569c and older"))
+def test_a_whole_recording_over_the_cable(qapp, tmp_path, hexed):
+    watch = Watch(damage=1, hexed=hexed)
 
     async def main():
         f, got = files(watch, tmp_path), []

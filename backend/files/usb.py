@@ -1,11 +1,13 @@
 """The watch's SD card over its USB cable (hub-os main/usb_pull.c; its tools/hub_pull.py is the same talk).
 
 We write one line, "ls <dir>" or "get <file>". Replies are lines that start with '#', so log lines in between are skipped:
-ls "#E d|f <size> <name>"..., get "#FILE <size>", "#D <hex>"..., then "#END"; "#ERR <path>" when a path does not open.
+ls "#E d|f <size> <name>"..., "#END"; get "#BIN <size>", the bytes, "#END <crc32>" (hub-os 9db569c and older: "#FILE <size>",
+"#D <hex>"..., "#END"); "#ERR <path>" when a path does not open, "#ERR busy" while the watch records.
 Blocking: the service runs it in a thread. The port is held only while a call needs it, so a flash tool finds it free.
 """
 import os
 import time
+import zlib
 
 from PyQt6.QtSerialPort import QSerialPort, QSerialPortInfo
 
@@ -34,50 +36,72 @@ class UsbCard:
         self._port.close()
 
     def _ask(self, cmd: str):
-        """Send one command, yield its '#' lines up to #END."""
         self._port.readAll()
+        self._buf = b""
         self._port.write((cmd + "\n").encode())
-        buf, last = b"", time.monotonic()
-        while time.monotonic() - last < self.silent_s:
-            if not self._port.bytesAvailable() and not self._port.waitForReadyRead(200):
-                continue
-            last = time.monotonic()
-            *lines, buf = (buf + bytes(self._port.readAll())).split(b"\n")
-            for ln in lines:
-                ln = ln.rstrip(b"\r")
-                if ln.startswith(b"#ERR"):
-                    raise FileNotFoundError(cmd)
-                if ln == b"#END":
-                    return
-                if ln.startswith(b"#"):
-                    yield ln
+
+    def _more(self):
+        """Wait for bytes."""
+        end = time.monotonic() + self.silent_s
+        while time.monotonic() < end:
+            if self._port.bytesAvailable() or self._port.waitForReadyRead(200):
+                self._buf += bytes(self._port.readAll())
+                return
         raise TimeoutError("No answer over the USB cable")
+
+    def _line(self) -> bytes:
+        """The next line that starts with '#'."""
+        while True:
+            while b"\n" not in self._buf:
+                self._more()
+            ln, self._buf = self._buf.split(b"\n", 1)
+            ln = ln.rstrip(b"\r")
+            if ln == b"#ERR busy":
+                raise OSError("The watch is recording or closing a file. Try again once it has stopped")
+            if ln.startswith(b"#ERR"):
+                raise FileNotFoundError("The file is no longer on the card")
+            if ln.startswith(b"#"):
+                return ln
 
     def ls(self, folder: str) -> list[tuple[str, bool, int]]:
         """[(name, is a folder, bytes)]"""
+        self._ask("ls " + folder)
         out = []
-        for ln in self._ask("ls " + folder):
+        for ln in iter(self._line, b"#END"):
             _, kind, size, name = ln.decode("utf-8", "replace").split(" ", 3)
             if not name.startswith("."):
                 out.append((name, kind == "d", int(size)))
         return out
 
+    def _receive(self, f, progress) -> bool:
+        """The reply to "get" into f; False when it arrived damaged."""
+        kind, size = self._line().split()
+        want, got, crc = int(size), 0, 0
+        if kind == b"#BIN":
+            while got < want:
+                if not self._buf:
+                    self._more()
+                part, self._buf = self._buf[:want - got], self._buf[want - got:]
+                got += f.write(part)
+                crc = zlib.crc32(part, crc)
+                progress(got)
+            return self._line() == b"#END %08x" % crc
+        try:                                # hub-os 9db569c and older: hex lines
+            for ln in iter(self._line, b"#END"):
+                got += f.write(bytes.fromhex(ln[3:].decode()))
+                progress(got)
+        except ValueError:
+            return False
+        return got == want
+
     def get(self, remote: str, local: str, progress=lambda n: None) -> None:
         """Copy one file. It gets its real name only once every byte is here."""
         part = local + ".usb"
         for _ in range(TRIES):
-            want, got = None, 0
+            self._ask("get " + remote)
             with open(part, "wb") as f:
-                try:
-                    for ln in self._ask("get " + remote):
-                        if ln.startswith(b"#FILE "):
-                            want = int(ln[6:])
-                        elif ln.startswith(b"#D "):
-                            got += f.write(bytes.fromhex(ln[3:].decode()))
-                            progress(got)
-                except ValueError:          # a damaged line
-                    want = None
-            if want == got:
+                whole = self._receive(f, progress)
+            if whole:
                 os.replace(part, local)
                 return
         os.remove(part)
