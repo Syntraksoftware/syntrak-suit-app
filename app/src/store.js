@@ -7,6 +7,7 @@ const BURST_S = 0.010;
 export const initial = () => ({
   up: false, state: null, sensors: null, pose: null, livePose: null, log: [], history: {},
   files: {}, remark: null, downloads: null, notices: [],
+  logSessions: null, logHistory: null,        // saved logs (backend/logbook.py): the list · the one last asked for
   cal: null, calDone: null,                   // hub-os: the live CAL_STATUS (null when the hub stops sending) · the last result it showed
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
@@ -61,6 +62,10 @@ export function reduce(s, m) {
       log.push({ source: m.source, line: m.line, at: m._at });
       return { ...s, errors, log };
     }
+    case 'log_sessions':
+      return { ...s, logSessions: m };
+    case 'log_history':
+      return { ...s, logHistory: m };
     case 'log_seen':
       return { ...s, errorsSeen: s.errors };
     case 'files':

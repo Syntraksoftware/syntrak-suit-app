@@ -5,7 +5,8 @@ In:  {"cmd": "scan" | "connect" (address) | "disconnect" | "record" (on) | "sync
           | "list_dir" (path) | "select" (path) | "save_remark" (path, text) | "delete" (path, dir)
           | "download" (path) | "set_download_dir" (path) | "reconnect" | "stop_reconnect"
           | "cal_start" | "cal_cancel" | "cal_redo" (step 1..3), hub-os only
-          | "live_capture" (pose: "tpose" | "armsdown" | "squat"), our own calibration for the live_pose stream}.
+          | "live_capture" (pose: "tpose" | "armsdown" | "squat"), our own calibration for the live_pose stream
+          | "log_list" | "log_read" (name, source, q), past sessions' logs (logbook.py)}.
 A new client gets the current state first. A bad or unknown command is logged as a warning and
 ignored; the connection stays open. Commands a person waits on (sync time, save remark, a failed
 record) answer with {"type": "notice", "tone": "ok" | "bad", "text"} for the app's toast.
@@ -47,8 +48,8 @@ FILE_CMDS = {      # SD card commands: the Files service queues the packet itsel
 
 
 class Server:
-    def __init__(self, hub, suit, files=None):
-        self.hub, self.suit, self.files = hub, suit, files
+    def __init__(self, hub, suit, files=None, logbook=None):
+        self.hub, self.suit, self.files, self.logbook = hub, suit, files, logbook
         self.clients = set()
         self.port = None
         self._server = None
@@ -65,6 +66,12 @@ class Server:
         await self._server.wait_closed()
 
     def broadcast(self, msg: dict) -> None:
+        if self.logbook and msg["type"] == "log":
+            try:
+                self.logbook.write(msg["source"], msg["line"])
+            except OSError as e:                        # say so once and carry on: the live log still works
+                self.logbook = None
+                self.broadcast(self.hub.log(f"The log can't be saved, error: {e}"))
         broadcast(self.clients, json.dumps(msg))   # skips clients that are closing
 
     async def _handle(self, ws):
@@ -117,6 +124,13 @@ class Server:
                 return
             elif cmd == "live_capture":
                 self.hub.live.capture(msg["pose"], time.monotonic())
+                return
+            elif cmd in ("log_list", "log_read") and self.logbook is not None:
+                try:
+                    self.broadcast(self.logbook.sessions() if cmd == "log_list" else
+                                   self.logbook.read(msg["name"], msg.get("source", "all"), str(msg.get("q", ""))))
+                except OSError as e:
+                    self.broadcast(notice("bad", f"Couldn't read the saved logs: {e}"))
                 return
             elif cmd == "debug_log":
                 log_util.DEBUG_LOG = bool(msg["on"])

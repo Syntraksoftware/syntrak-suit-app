@@ -13,13 +13,14 @@ import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QTimer  # noqa: E402
+from PyQt6.QtCore import QStandardPaths, QTimer  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 import qasync  # noqa: E402
 
 from backend.ble.manager import BleManager  # noqa: E402
 from backend.files.service import Files  # noqa: E402
 from backend.hub import Hub  # noqa: E402
+from backend.logbook import Logbook  # noqa: E402
 from backend.pose.engine import PoseEngine  # noqa: E402
 from backend.server import Server  # noqa: E402
 
@@ -106,7 +107,8 @@ def main():
     ble = BleManager()
     hub = Hub(PoseEngine())
     files = Files(send=lambda pkt: asyncio.ensure_future(ble.send_command(pkt, "FileOp")))
-    server = Server(hub, ble, files)
+    data = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
+    server = Server(hub, ble, files, Logbook(os.path.join(data, "Syntrak Suit", "logs")))
     g = wire(ble, hub, server, files)
     timer = QTimer()
     def tick():

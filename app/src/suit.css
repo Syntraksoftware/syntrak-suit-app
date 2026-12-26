@@ -171,6 +171,7 @@ button.danger { color: var(--bad); }
 .search:focus { outline: none; border-color: var(--ink); } .search.wide { width: 100%; margin: 4px 0 12px; }
 .log-ws { display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: minmax(240px, 1fr); }
 .log-fig > .fb { display: flex; flex-direction: column; }   /* the log scrolls inside its panel, never the page */
+.logpick { width: 100%; margin-bottom: 8px; } .logdir { overflow-wrap: anywhere; margin-top: 4px; }
 .log-side { display: grid; gap: 16px; align-content: start; }
 .logb.empty { height: 100%; display: flex; align-items: center; justify-content: center; }
 .logb.empty .blank { box-shadow: none; border: 0; }

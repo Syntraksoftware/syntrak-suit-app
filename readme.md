@@ -23,6 +23,7 @@ Syntrak 套装上位机：Python 后端（BLE、协议、SD 卡、Leo 的姿态�
 - Build an installer on this machine: `.venv/bin/python packaging/build.py 0.2.0` → `release/` (Mac `.dmg` or Windows setup `.exe`; the Python backend is inside, nothing else to install). Needs `requirements.txt`, `pyinstaller`, `npm ci` in `app/` and Rust.
 - Publish both systems: `git tag v0.2.0 && git push origin v0.2.0`, from any branch. `.github/workflows/release.yml` runs the backend tests, builds, and puts the files on this repo's Releases page. No version bump, changelog, draft or signing key.
 - The builds are not notarised or signed: on a Mac, open it once, then System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway.
+- Every session's log, kept: `~/Library/Application Support/Syntrak Suit/logs/` (Mac), `%LOCALAPPDATA%\Syntrak Suit\logs\` (Windows); the Log page opens them.
 - Packaged app's backend log: `~/Library/Logs/com.syntrak.suit/backend.log` (Mac), `%LOCALAPPDATA%\com.syntrak.suit\logs\backend.log` (Windows).
 
 ## 项目功能

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import Log from './Log.jsx';
+import Log, { sessionLabel } from './Log.jsx';
 import { __setStore, send } from '../useSuit.js';
 import { initial, LOG_MAX } from '../store.js';
 
@@ -118,5 +118,33 @@ describe('Log empty and session', () => {
     expect(side.textContent).toMatch(/Firmware messages/);
     expect(side.querySelector('input[type=checkbox]')).toBeTruthy();
     expect(side.querySelector('.hint').textContent).toMatch(/Off keeps the animation smooth/);
+  });
+});
+
+describe('Log history', () => {
+  const end = new Date(2026, 11, 22, 14, 20, 5).getTime(), name = '2026-12-22_130153.txt';
+  const logSessions = { dir: '/logs', current: '2026-12-26_090000.txt', items: [{ name: '2026-12-26_090000.txt', end }, { name, end }] };
+
+  it('labels a session by its day and hours', () => {
+    expect(sessionLabel({ name, end })).toMatch(/22 Dec 2026 · 13:01 to 14:20$/);
+  });
+
+  it('opens a saved session: asks the backend, shows its lines and whole-session counts, and goes back to live', async () => {
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: LOG, logSessions }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'log_list' });
+    const menu = screen.getByRole('combobox', { name: 'Session' });
+    fireEvent.change(menu, { target: { value: name } });
+    expect(lines(container)).toEqual([]);                     // never the live lines under an old date
+    fireEvent.change(screen.getByPlaceholderText('Search the log'), { target: { value: 'old' } });
+    await vi.waitFor(() => expect(send).toHaveBeenLastCalledWith({ cmd: 'log_read', name, source: 'all', q: 'old' }));
+    await act(async () => __setStore({ ...initial(), up: true, log: LOG, logSessions,
+      logHistory: { name, lines: [{ source: 'suit', line: 'an old line', at: end, n: 1 }], cut: 0, total: 3100, errors: 7, firmware: 2 } }));
+    expect(lines(container)).toEqual(['an old line']);
+    expect(container.querySelector('.log-side').textContent).toMatch(/3100.*7 errors/);
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText('Search the log'), { target: { value: '' } });
+    fireEvent.change(menu, { target: { value: '' } });
+    expect(lines(container)).toHaveLength(4);
   });
 });
