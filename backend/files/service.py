@@ -262,7 +262,7 @@ class Files:
 
     # ---- one file over Bluetooth
     def download(self, path: str):
-        """Start a file, or carry on one that stopped (paused, failed, or a half file left on disk). Returns its task."""
+        """Start a file, or carry on one that stopped (paused or failed). Returns its task."""
         old = self._task(path)
         if old is not None and old.status in (S.PAUSED, S.FAILED):
             self._resume(old)
@@ -276,8 +276,6 @@ class Files:
         os.makedirs(folder, exist_ok=True)
         task = self._mgr.add_task(path, os.path.join(folder, os.path.basename(path)))
         task.progress_changed.connect(lambda *_: self._progress(self.on_change))
-        if task.status == S.PAUSED:                   # a .downloading file was already there: continue it
-            self._mgr.resume_task(task)
         return task
 
     def pause(self, path: str) -> None:

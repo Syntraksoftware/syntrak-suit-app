@@ -1,3 +1,5 @@
+import pytest
+
 from backend.ble.commands import record_packet, sync_time_packet
 from backend.ble.sensors import SensorData
 
@@ -83,3 +85,53 @@ def test_a_cancelled_connect_leaves_no_half_open_link(qapp, monkeypatch):
         await asyncio.gather(task, return_exceptions=True)
     asyncio.run(main())
     assert not made[0].is_connected and ble.client is None and drops == []
+
+
+def _connect(monkeypatch, refuse=(), drop=False):
+    """Connect to a suit whose channels in `refuse` do not open; what the app is told, in order."""
+    import asyncio
+    import backend.ble.manager as mgr
+    said = []
+
+    class Client:
+        def __init__(self, address, disconnected_callback):
+            self.cb, self.is_connected, self.services = disconnected_callback, False, []
+
+        async def connect(self):
+            self.is_connected = True
+
+        async def start_notify(self, uuid, cb):
+            if uuid in refuse:
+                raise OSError("notify refused")
+            if drop:
+                await self.disconnect()
+
+        async def disconnect(self):
+            self.is_connected = False
+            self.cb(self)
+    monkeypatch.setattr(mgr, "BleakClient", Client)
+    ble = mgr.BleManager()
+    ble.sig_connected.connect(lambda a: said.append(("connected", a)))
+    ble.sig_disconnected.connect(lambda: said.append("dropped"))
+    ble.sig_log.connect(said.append)
+    return ble, asyncio.run(ble.connect_device("AA")), said
+
+
+@pytest.mark.parametrize("which", ["NOTIFY_REAL_UUID", "NOTIFY_IMU_UUID"])
+def test_a_link_without_its_data_is_not_connected(qapp, monkeypatch, which):
+    import backend.ble.manager as mgr
+    ble, ok, said = _connect(monkeypatch, refuse=[getattr(mgr, which)])
+    assert ok is False and not ble.is_connected() and ("connected", "AA") not in said and "dropped" not in said
+    assert any("did not open (notify refused)" in str(s) for s in said)
+
+
+def test_a_link_lost_while_its_channels_open_is_not_connected(qapp, monkeypatch):
+    _, ok, said = _connect(monkeypatch, drop=True)
+    assert ok is False and ("connected", "AA") not in said
+
+
+def test_a_drop_names_the_suit_and_is_logged_before_the_state_goes(qapp, monkeypatch):
+    ble, ok, said = _connect(monkeypatch)
+    assert ok is True and ("connected", "AA") in said
+    ble._on_ble_disconnected(ble.client)
+    assert said[-2:] == ["BLE disconnected unexpectedly: AA", "dropped"]

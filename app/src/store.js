@@ -57,10 +57,10 @@ export function reduce(s, m) {
       const errors = s.errors + (m.source === 'warn' ? 1 : 0);
       const last = s.log[s.log.length - 1];
       if (last && last.source === m.source && last.line === m.line) {   // same line again: count it on one row
-        return { ...s, errors, log: [...s.log.slice(0, -1), { ...last, at: m._at, n: (last.n ?? 1) + 1 }] };
+        return { ...s, errors, log: [...s.log.slice(0, -1), { ...last, at: m._at, n: (last.n ?? 1) + 1, detail: m.detail }] };
       }
       const log = s.log.length >= LOG_MAX ? s.log.slice(s.log.length - LOG_MAX + 1) : s.log.slice();
-      log.push({ source: m.source, line: m.line, at: m._at });
+      log.push({ source: m.source, line: m.line, at: m._at, first: m._at, detail: m.detail });
       return { ...s, errors, log };
     }
     case 'log_sessions':

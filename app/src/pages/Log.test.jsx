@@ -150,3 +150,30 @@ describe('Log history', () => {
     expect(lines(container)).toHaveLength(4);
   });
 });
+
+describe('Log details', () => {
+  it('a click opens what was going on, Enter closes it, and it stays with its line', async () => {
+    const at = new Date(2026, 11, 26, 15, 50, 16).getTime();
+    const lost = { source: 'suit', line: 'Lost the Bluetooth link to Syntrak_G1_1001', at, first: at, detail: {
+      raw: 'BLE disconnected unexpectedly: AA', address: 'AA', suit: 'Syntrak_G1', fw: 'hub-os 936e486', linked_s: 2212, recording: false,
+      pods: [7], data_age_s: 4.2, trace: 'Traceback: x' } };
+    const first = { source: 'suit', line: 'Connected to the suit', at: at - 5000, first: at - 5000 };
+    const { container } = render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: [first, lost] }));
+    fireEvent.click(screen.getByText(lost.line).closest('.ll'));
+    const text = container.querySelector('.ld').textContent;
+    for (const t of ['2026-12-26 15:50:16.000', 'line above5 s', 'BLE disconnected unexpectedly: AA', 'hub-os 936e486', '36 min 52 s', '1 of 13: 7 R shin', '4.2 s before', 'Traceback: x']) expect(text).toContain(t);
+    await act(async () => __setStore({ ...initial(), up: true, log: [lost, { source: 'suit', line: 'Scanning', at: at + 1000 }] }));   // the first line rolled off
+    expect(container.querySelectorAll('.ld')).toHaveLength(1);
+    expect(container.querySelector('.ld').previousSibling.textContent).toContain('Lost the Bluetooth');
+    fireEvent.keyDown(screen.getByText(lost.line).closest('.ll'), { key: 'Enter' });
+    expect(container.querySelector('.ld')).toBeNull();
+  });
+
+  it('a line from an older version says that no more was noted', async () => {
+    render(<Log />);
+    await act(async () => __setStore({ ...initial(), up: true, log: [{ source: 'suit', line: 'old', at: 1 }] }));
+    fireEvent.click(screen.getByText('old'));
+    expect(screen.getByText('No more was noted for this line.')).toBeTruthy();
+  });
+});

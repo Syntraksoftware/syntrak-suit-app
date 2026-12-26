@@ -83,4 +83,18 @@ def test_log_lines_read_as_plain_english(hub):
     assert say("Device connect success") == "Connected to the suit"
     assert say("[FW] boot ok") == "[FW] boot ok"                              # anything else stays as it was
     m = hub.log("Connection failed: timeout")
-    assert m == {"type": "log", "source": "warn", "line": "Couldn't connect: timeout"}
+    assert m == {"type": "log", "source": "warn", "line": "Couldn't connect: timeout",
+                 "detail": {"raw": "Connection failed: timeout"}}
+
+
+def test_a_log_line_notes_what_was_going_on(hub):
+    hub.set_connected("AA")
+    hub.set_device("HW", "hub-os 936e486", "Syntrak_G1", 0)
+    hub.set_recording(True)
+    hub.on_imu({7: {"quat": [1, 0, 0, 0]}})
+    d = hub.log("BLE disconnected unexpectedly: AA")["detail"]
+    assert d["fw"] == "hub-os 936e486" and d["recording"] and d["pods"] == [7] and d["linked_s"] == 0 and "trace" not in d
+    try:
+        raise OSError("disk full")
+    except OSError as e:
+        assert "disk full" in hub.log(f"save failed: {e}")["detail"]["trace"]

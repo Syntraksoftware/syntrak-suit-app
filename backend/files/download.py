@@ -56,11 +56,10 @@ class DownloadTask(QObject):
         self._timeout_timer.setInterval(3000)
         self._timeout_timer.timeout.connect(self._on_timeout)
 
-        # 断点续传：检查临时文件
+        # A half file from an earlier run may be of another recording (another card, the same name) and nothing the suit
+        # sends can tell: start again. Within a run, a paused or failed task carries on from its own bytes
         if os.path.exists(self.temp_path):
-            self.received_size = os.path.getsize(self.temp_path)
-            if self.received_size > 0:
-                self.status = DownloadStatus.PAUSED
+            os.remove(self.temp_path)
 
     def start(self):
         if self.status in (DownloadStatus.DOWNLOADING, DownloadStatus.COMPLETED):

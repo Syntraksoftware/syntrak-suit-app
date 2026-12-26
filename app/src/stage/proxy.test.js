@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { PROXY, buildProxy, applyPose, restPose, footLift } from './proxy.js';
+import { PROXY, buildProxy, applyPose, restPose, footLift, notMeasured, hiddenBones } from './proxy.js';
 
 // Telos character.js BONE_MAP keys: the skier's whole chain. update() computes each skier bone
 // against its parent's pair, so every one of these must exist in the proxy or the bones below
@@ -53,5 +53,23 @@ describe('proxy rig', () => {
     expect(footLift(0.12)).toBeCloseTo(-0.12);
     expect(footLift(-0.05)).toBeCloseTo(0.05);
     expect(footLift(null)).toBe(0);
+  });
+});
+
+describe('limbs with no data', () => {
+  const all = { Hips: 1, Thigh_L: 1, Thigh_R: 1, Shin_L: 1, Shin_R: 1, UpperArm_L: 1, UpperArm_R: 1, ForeArm_L: 1, ForeArm_R: 1 };
+  it('our solver: a bone left out of the pose is not drawn', () => {
+    const { Shin_R, ...bones } = all;
+    expect(notMeasured({ source: 'ours', calibrated: true, bones: all }, null)).toEqual([]);
+    expect(notMeasured({ source: 'ours', calibrated: true, bones }, null)).toEqual([7]);
+    expect([...hiddenBones([7, 12])]).toEqual(['RightLowerLeg', 'LeftLowerArm']);
+  });
+  it("Leo's engine sends every bone: the pod itself decides", () => {
+    const sensors = { sensors: Object.fromEntries([...Array(13)].map((_, i) => [i + 1, { online: i + 1 !== 12 }])) };
+    expect(notMeasured({ source: 'leo', bones: all }, sensors)).toEqual([12]);
+  });
+  it('no suit, or not calibrated: nothing to leave out', () => {
+    expect(notMeasured(null, null)).toEqual([]);
+    expect(notMeasured({ source: 'ours', calibrated: false, bones: {} }, null)).toEqual([]);
   });
 });

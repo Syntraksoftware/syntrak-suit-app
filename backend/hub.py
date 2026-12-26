@@ -11,7 +11,9 @@ live_pose  20 Hz: our own raw-to-BVH chain on the pods' raw quaternions (backend
 """
 import re
 import struct
+import sys
 import time
+import traceback
 
 from backend.ble.sensors import SensorData, SENSOR_ID_MIN, SENSOR_ID_MAX
 from backend.live import Live
@@ -28,6 +30,7 @@ CMD_NAMES = {0x01: "Start", 0x02: "Stop", 0x03: "List files", 0x04: "Select file
 STATUS = ["ok", "busy", "not now", "SD card problem", "not supported by this hub", "bad parameters"]
 CAL_RESULT = [None, "good", "moved", "unheard", "no_squat", "not_reached"]
 UNSUPPORTED = 4
+TRACE_MAX = 4000        # characters of an error's traceback kept with its log line
 
 
 def classify(line: str) -> str:
@@ -58,8 +61,6 @@ PLAIN = {
 }
 PLAIN_PREFIX = {
     "Connection failed: ": "Couldn't connect: ",
-    "subscribe Real notify failed: ": "Couldn't listen for angles: ",
-    "subscribe IMU notify failed: ": "Couldn't listen for sensor data: ",
 }
 
 
@@ -69,6 +70,7 @@ class Hub:
         self._scanning = False
         self._devices: dict[str, str] = {}
         self._address = None
+        self._linked_at = 0.0
         self._device = None
         self._recording = False
         self._expect_drop = False   # the next disconnect was asked for (Disconnect, or connecting elsewhere)
@@ -181,7 +183,7 @@ class Hub:
         else:
             self.rejoined_recording = bool(self.lost and self.lost["recording"])
             self.lost = None
-        self._address = address
+        self._address, self._linked_at = address, time.monotonic()
         if address is None:
             self._device, self._recording = None, False
             self._reset_suit()
@@ -219,7 +221,21 @@ class Hub:
                 "device": self._device, "recording": self._recording, "lost": self.lost and dict(self.lost)}
 
     def log(self, line: str) -> dict:
-        return {"type": "log", "source": classify(line), "line": self._plain(line)}   # classify the raw words
+        m = {"type": "log", "source": classify(line), "line": self._plain(line)}   # classify the raw words
+        detail = self._detail(line, m["line"])
+        return {**m, "detail": detail} if detail else m
+
+    def _detail(self, raw: str, plain: str) -> dict:
+        """What was going on when the line was written, for the Log's opened row. Only what is known."""
+        d = {} if raw == plain else {"raw": raw}
+        if self._address is not None:
+            now, dev = time.monotonic(), self._device or {}
+            d.update(address=self._address, suit=dev.get("name"), fw=dev.get("fw"), linked_s=round(now - self._linked_at),
+                     recording=self._recording, pods=sorted(i for i, t in self._stamp.items() if now - t < ONLINE_S),
+                     data_age_s=round(now - max(self._stamp.values()), 1) if self._stamp else None, frame=self.frame)
+        if sys.exc_info()[0]:                       # logged while handling an error: where it came from
+            d["trace"] = traceback.format_exc()[-TRACE_MAX:]
+        return {k: v for k, v in d.items() if v is not None}
 
     def _plain(self, line: str) -> str:
         if line in PLAIN:

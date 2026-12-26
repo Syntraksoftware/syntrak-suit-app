@@ -187,6 +187,12 @@ button.danger { color: var(--bad); }
 .lm b { font-weight: 600; } .lm .next, .lm .orig { display: block; } .lm .next { margin-top: 2px; }
 .lm .orig { margin-top: 2px; font-size: 11px; color: var(--muted); }
 .lm .rep { margin-left: 8px; font-size: 10px; font-weight: 700; padding: 0 8px; border-radius: 8px; background: var(--sunken); color: var(--muted); }
+.ll[role=button] { cursor: pointer; } .ll[role=button]:hover, .ll.open { background: var(--sunken); }
+.ll.err[role=button]:hover, .ll.err.open { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.ld { padding: 8px 12px 12px 170px; background: var(--sunken); border-bottom: 1px solid var(--line); }
+.ld dl { margin: 0 0 8px; display: grid; gap: 4px; } .ld dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; }
+.ld dt { color: var(--muted); } .ld dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.ld pre { margin: 0 0 8px; padding: 8px; max-height: 220px; overflow: auto; font-size: 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .ll .tm { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 8px; }
 .page.set { grid-template-rows: minmax(0, 1fr); }

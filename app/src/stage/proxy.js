@@ -71,6 +71,20 @@ export function applyPose(skeleton, prev, cur, a) {
   }
 }
 
+// The limbs a pod measures: our bone -> its pod. The rest of the skier hangs off these.
+const POD = { Hips: 1, Thigh_L: 4, Thigh_R: 5, Shin_L: 6, Shin_R: 7, UpperArm_L: 10, UpperArm_R: 11, ForeArm_L: 12, ForeArm_R: 13 };
+
+/** Pods whose limb is not measured now, so must not be drawn. Our solver leaves such a bone out of the pose (its own pod
+    or one above it is silent); Leo's engine always sends every bone, so there the pod itself is asked. */
+export function notMeasured(pose, sensors) {
+  if (!pose || pose.calibrated === false) return [];
+  return Object.entries(POD).filter(([bone, pod]) => (pose.source === 'ours' ? !pose.bones?.[bone] : sensors?.sensors && !sensors.sensors[pod]?.online))
+    .map(([, pod]) => pod);
+}
+const LIMB = new Map(PROXY.filter((r) => POD[r.ours]).map((r) => [POD[r.ours], r.name]));
+/** The same as proxy bone names, for the stage. */
+export const hiddenBones = (pods) => new Set(pods.map((p) => LIMB.get(p)));
+
 /** How far to move the figure up so its lowest point (ski base, from character.skiLow) sits at y = 0. */
 export function footLift(lowest) {
   return lowest == null ? 0 : -lowest;

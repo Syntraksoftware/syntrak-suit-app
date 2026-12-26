@@ -47,6 +47,15 @@ describe('Live', () => {
     expect(screen.getByText('Below 1: packets repeat suit frames')).toBeTruthy();
   });
 
+  it('no waist data: says so, and gives no leg figures though the leg sensors send', async () => {
+    const { container } = render(<Live />);
+    await act(async () => __setStore({ ...connected, sensors: sensorsMsg([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
+      pose: { ...connected.pose, cur: { source: 'ours', calibrated: true, bones: {}, angles: {} } } }));
+    expect(screen.getByText('No data from the waist sensor')).toBeTruthy();
+    expect(screen.getByText('1 sensor offline')).toBeTruthy();
+    expect(container.querySelector('[data-fig="knee"] b').textContent).toBe('· needs legs');
+  });
+
   it('recording: button flips to Stop and the stage shows a running clock', async () => {
     render(<Live />);
     await act(async () => __setStore({ ...connected, state: { ...connected.state, recording: true }, recSince: Date.now() }));

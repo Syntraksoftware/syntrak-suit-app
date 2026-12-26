@@ -1,4 +1,4 @@
-// Copied from Telos src/character.js @ fd96a87; keep in sync by hand.
+// Copied from Telos src/character.js @ fd96a87; keep in sync by hand. Ours alone: hide().
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -189,6 +189,9 @@ const FOLLOW_PARENT = new Set(['LeftHand', 'RightHand', 'neck', 'Head', 'LeftToe
 // a video-derived root lands straight on the skis.
 const HINGE_FEET = new Set(['LeftFoot', 'RightFoot']);
 
+// One skinned mesh: a limb is left out by shrinking its bone into the joint. Not 0, which has no rotation to read back.
+export const HIDDEN = 0.01;
+
 // Joints that are not the same anatomy on both rigs, so they can't be used as
 // direction references when aligning rest poses (see the alignment pass).
 const NO_ALIGN_REF = new Set(['LeftToeBase', 'RightToeBase']);
@@ -224,6 +227,7 @@ export function createCharacter(scene) {
   let pending    = null; // BVH skeleton that arrived before the FBX finished loading
   let skinned    = null;
   let skiBase    = [];   // vertex indices of the skis' base, see skiLow()
+  let hidden     = new Set(); // BVH bones whose limb is not drawn, see hide()
   const restWorld = new Map(); // char bone name → bind-pose world quaternion
   const restPos   = new Map(); // char bone name → bind-pose world position
 
@@ -288,7 +292,7 @@ export function createCharacter(scene) {
       // uses these joints as direction references for the bones above them.
       pairs.push({
         bvh: bvhBone, char: cb, follows: FOLLOW_PARENT.has(cb.name),
-        rest: restWorld.get(cb.name).clone(), wq: new THREE.Quaternion(),
+        rest: restWorld.get(cb.name).clone(), wq: new THREE.Quaternion(), size: cb.scale.clone(),
       });
     });
 
@@ -372,7 +376,7 @@ export function createCharacter(scene) {
       if (p.heading.lengthSq() < 1e-9) p.heading.set(0, 0, 1); // foot pointing straight down; any heading will do
       p.heading.normalize();
     }
-    if (skis.length !== 2) return;
+    if (skis.length !== 2 || skis.some((p) => hidden.has(p.bvh.parent.name) || hidden.has(p.bvh.parent.parent.name))) return; // a leg not drawn must not turn the other ski
     const [l, r] = skis;
     _r.crossVectors(groundUp, l.heading).normalize(); // [x, z] on the ground: x along _r, z along the left ski
     _s.copy(l.heading);
@@ -387,6 +391,7 @@ export function createCharacter(scene) {
     aimSkis();
     worldOf.clear();
     for (const p of pairs) {
+      p.char.scale.copy(p.size).multiplyScalar(hidden.has(p.bvh.name) ? HIDDEN : 1);
       const qp = worldOf.get(p.char.parent) ?? rootParentQ;
       if (p.follows) {
         // Left at its bind rotation — just carry the resulting world quat forward
@@ -428,6 +433,9 @@ export function createCharacter(scene) {
     bvhHips.getWorldPosition(_pb);
     group.position.add(_pb.sub(_pa));
   }
+
+  /** Do not draw these limbs (BVH bone names), nor what hangs off them. */
+  function hide(names) { hidden = names; }
 
   function setVisible(v) {
     visible = v;
@@ -473,5 +481,5 @@ export function createCharacter(scene) {
     if (live === 0) skierLoad?.then((t) => { if (t && live === 0) freeSkierGPU(t); });
   }
 
-  return { attach, update, setVisible, detach, setGroundUp, skiLow, dispose };
+  return { attach, update, hide, setVisible, detach, setGroundUp, skiLow, dispose };
 }

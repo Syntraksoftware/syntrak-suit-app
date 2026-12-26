@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
 import { Fig, Seg, Row, Empty } from '../ui.jsx';
-import { explain } from '../logline.js';
+import { explain, facts } from '../logline.js';
 
 const SOURCES = [['all', 'All'], ['suit', 'Suit'], ['files', 'Files'], ['firmware', 'Firmware'], ['warn', 'Errors'], ['debug', 'Debug']];
 const clock = (at) => (at ? new Date(at).toLocaleTimeString('en-GB', { hour12: false }) : '');
@@ -24,19 +24,40 @@ export function sessionLabel({ name, end }) {
   return m ? `${day(new Date(+m[1], m[2] - 1, +m[3]))} · ${m[4]}:${m[5]} to ${clock(end).slice(0, 5)}` : name;
 }
 
-/** One line. An error leads with what happened and what to do; the original line stays under it, small. */
-function Line({ l }) {
+/** One line. An error leads with what happened and what to do; the original line stays under it, small.
+    A click opens what was going on when it was written. */
+function Line({ l, before, open, onToggle }) {
   const err = l.source === 'warn', say = err ? explain(l.line) : null;
   const rep = l.n > 1 && <span className="rep">{`×${l.n}`}</span>;
   return (
-    <div className={`ll${err ? ' err' : ''}`}>
+    <>
+    <div className={`ll${err ? ' err' : ''}${open ? ' open' : ''}`} role="button" tabIndex={0} aria-expanded={open}
+      onClick={() => { if (!String(getSelection?.() ?? '')) onToggle(); }}       // selecting text to copy is not a click
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
       <span className="tm" title={stamp(l.at)}>{clock(l.at)}</span>
       <span className={`lt src-${l.source}`}>{err ? 'ERROR' : l.source.toUpperCase()}</span>
       {say ? <span className="lm"><b>{say.title}</b>{rep}{say.next && <span className="next">{say.next}</span>}<span className="orig">{l.line}</span></span>
         : <span className="lm">{l.line}{rep}</span>}
     </div>
+    {open && <Details l={l} before={before} />}
+    </>
   );
 }
+
+function Details({ l, before }) {
+  const rows = facts(l, before), trace = l.detail?.trace;
+  const text = [`[${l.source}] ${l.line}`, ...rows.map(([k, v]) => `${k}: ${v}`), trace].filter(Boolean).join('\n');
+  return (
+    <div className="ld">
+      <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {trace && <pre>{trace}</pre>}
+      {!l.detail && <p className="hint">No more was noted for this line.</p>}
+      <button type="button" onClick={() => navigator.clipboard?.writeText(text)}>Copy details</button>
+    </div>
+  );
+}
+// a row's place in the list moves as old lines roll off, so an opened one is known by its first time and its words
+const idOf = (l) => `${l.first ?? l.at}|${l.source}|${l.line}`;
 
 export default function Log({ active = true }) {
   const log = useSuit((s) => s.log), up = useSuit((s) => s.up);
@@ -55,7 +76,11 @@ export default function Log({ active = true }) {
   }, [pick, source, q, up]);
   const shown = pick ? old?.lines ?? [] : all.filter((l) => wanted(source, l) && (!q || l.line.toLowerCase().includes(q.toLowerCase())));
   const errors = pick ? old?.errors : all.filter((l) => l.source === 'warn').length;
-  const box = useRef(null), [atEnd, setAtEnd] = useState(true);
+  const box = useRef(null), [atEnd, setAtEnd] = useState(true), [open, setOpen] = useState(() => new Set());
+  const toggle = (id) => {
+    setOpen((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
+    setAtEnd(false);                                          // hold still: following would scroll the opened row away
+  };
   const toEnd = () => { box.current.scrollTop = box.current.scrollHeight; setAtEnd(true); };
   const onScroll = () => { const b = box.current; setAtEnd(b.scrollHeight - b.scrollTop - b.clientHeight <= BOTTOM_PX); };
   useLayoutEffect(() => { if (atEnd) box.current.scrollTop = box.current.scrollHeight; });
@@ -81,7 +106,7 @@ export default function Log({ active = true }) {
           {!atEnd && <button type="button" className="read" onClick={toEnd}>Jump to latest ↓</button>}
         </>}>
           <div ref={box} onScroll={onScroll} className={`logb${shown.length ? '' : ' empty'}`}>
-            {shown.map((l, i) => <Line key={i} l={l} />)}
+            {shown.map((l, i) => <Line key={i} l={l} before={shown[i - 1]} open={open.has(idOf(l))} onToggle={() => toggle(idOf(l))} />)}
             {!shown.length && pick && <p className="hint">{old ? 'No lines match' : 'Reading the saved log…'}</p>}
             {!shown.length && !pick && <Empty glyph="≡" title="Nothing logged yet">Lines appear here as the backend and the suit talk: connects, files, firmware messages, errors.</Empty>}
           </div>

@@ -105,14 +105,16 @@ def test_pause_and_resume_continue_from_where_it_stopped(qapp, tmp_path):
     assert (tmp_path / "x" / "2.bvh").read_bytes() == b"HIERARCHY!"
 
 
-def test_download_again_resumes_a_half_file_instead_of_stalling(qapp, tmp_path):
+def test_a_half_file_from_an_earlier_run_is_not_joined_to_this_recording(qapp, tmp_path):
     (tmp_path / "x").mkdir()
-    (tmp_path / "x" / "3.bvh.downloading").write_bytes(b"HIER")      # left over from a failed try
+    (tmp_path / "x" / "3.bvh.downloading").write_bytes(b"OLD!")      # another card's 3.bvh, cut short last week
     sent = []
     f = Files(send=sent.append, download_dir=str(tmp_path))
     f.download("/sdcard/x/3.bvh")
     assert one(f)["status"] == "downloading"
-    assert sent and sent[0][-4:] == (4).to_bytes(4, "little")
+    assert sent and sent[0][-4:] == (0).to_bytes(4, "little")        # from the start
+    f.on_chunk(chunk(10, 0, b"HIERARCHY!"))
+    assert (tmp_path / "x" / "3.bvh").read_bytes() == b"HIERARCHY!"
 
 
 def test_downloading_twice_does_not_start_a_second_task(qapp, tmp_path):

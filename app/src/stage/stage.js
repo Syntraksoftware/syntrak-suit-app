@@ -3,7 +3,7 @@
 // then lift the figure so the skis rest on the ground (squat lowers the hips, feet stay down).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createCharacter } from './character.js';
+import { createCharacter, HIDDEN } from './character.js';
 import { buildProxy, applyPose, restPose, footLift } from './proxy.js';
 
 const SUNKEN = 0xf1f2f6, INK = 0x131840, EST = 0x2673f2;
@@ -13,7 +13,7 @@ const TARGET = new THREE.Vector3(0, 0.85, 0);
 export const VIEWS = { front: [0, 1.0, 3.6], side: [3.6, 1.0, 0], top: [0, 4.6, 0.01], free: [1.4, 1.3, 3.4] };
 const UP = new THREE.Vector3(0, 1, 0);
 
-export function createStage(el, { getPose }) {
+export function createStage(el, { getPose, getHidden = () => new Set() }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(devicePixelRatio);
   renderer.setClearColor(SUNKEN);
@@ -91,10 +91,14 @@ export function createStage(el, { getPose }) {
       const a = span > 0 ? Math.min(1, Math.max(0, (now - pose.tCur) / span)) : 1;
       applyPose(proxy, pose.prev, pose.cur, a);
     } else applyPose(proxy, restPose(), restPose(), 1);       // no suit: stand at rest
+    const off = getHidden(), leg = (s) => !['Hips', `${s}UpperLeg`, `${s}LowerLeg`].some((n) => off.has(n));
+    for (const b of proxy.bones) b.scale.setScalar(off.has(b.name) ? HIDDEN : 1);
+    character.hide(off);
+    if (!leg('Left') && !leg('Right')) lift = 0;             // no foot to stand on: hips at their usual height
     hips.position.y = HIPS_Y + lift;
     hips.updateMatrixWorld(true);
     character.update();
-    lift += footLift(character.skiLow(UP) ?? lowestJoint());   // keep the lowest point on the ground
+    if (leg('Left') || leg('Right')) lift += footLift(character.skiLow(UP) ?? lowestJoint());   // keep the lowest point on the ground
     controls.update();
     const w = el.clientWidth, h = el.clientHeight;
     if (view === 'split') {

@@ -70,7 +70,7 @@ class Server:
     def broadcast(self, msg: dict) -> None:
         if self.logbook and msg["type"] == "log":
             try:
-                self.logbook.write(msg["source"], msg["line"])
+                self.logbook.write(msg["source"], msg["line"], msg.get("detail"))
             except OSError as e:                        # say so once and carry on: the live log still works
                 self.logbook = None
                 self.broadcast(self.hub.log(f"The log can't be saved, error: {e}"))
@@ -107,7 +107,8 @@ class Server:
             if cmd == "scan":
                 job = self._after(stopping, self.suit.start_scan)
             elif cmd == "connect":
-                job = self._after(stopping, lambda: self.suit.connect_device(address))
+                job = self._told(self._after(stopping, lambda: self.suit.connect_device(address)),
+                                 fail="Couldn't connect to the suit. The Log says why")
             elif cmd == "disconnect":
                 job = self._after(stopping, self.suit.disconnect)
             elif cmd == "record":
@@ -177,7 +178,7 @@ class Server:
         """Run the person's own scan/connect/disconnect once cancelled attempts have unwound,
         so two connect_device calls never overlap."""
         await asyncio.gather(*filter(None, stopping), return_exceptions=True)
-        await start()
+        return await start()
 
     async def _told(self, job, ok=None, fail=None):
         """Await a suit write and tell the app how it went (ok text optional: silence when the UI shows it)."""

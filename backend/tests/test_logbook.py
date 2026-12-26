@@ -72,3 +72,12 @@ def test_a_folder_that_cannot_be_written_is_said_once(hub, tmp_path):
     server.broadcast(real("one"))
     server.broadcast(real("two"))
     assert len(said) == 1 and "can't be saved" in said[0]
+
+
+def test_the_detail_is_saved_beside_the_line_and_never_searched(tmp_path):
+    book, detail = Logbook(tmp_path), {"pods": [7], "trace": f"a\nb{chr(0x2028)}c"}     # 0x2028 also ends a line
+    book.write("suit", "Lost\tthe link", detail)
+    book.write("suit", "plain")
+    a, b = book.read(book.name)["lines"]
+    assert a["line"] == "Lost the link" and a["detail"] == detail and b["detail"] is None
+    assert book.read(book.name, q="pods")["lines"] == []

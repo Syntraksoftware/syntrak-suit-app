@@ -6,6 +6,8 @@ import Stage from '../stage/Stage.jsx';
 import { useSuit, send } from '../useSuit.js';
 import { go } from '../shell/useRoute.js';
 import { posture } from '../posture.js';
+import { notMeasured } from '../stage/proxy.js';
+import { NAMES } from '../sensors.js';
 import { isHubOs } from '../hubos.js';
 import { CalStrip, PoseFigure } from './Calibrate.jsx';
 import { Fig, Tag, Seg, Big, Row, Empty, onlineSet } from '../ui.jsx';
@@ -33,7 +35,8 @@ export default function Live({ active = true }) {
   const src = pose?.cur?.source, uncal = src === 'ours' && !pose.cur.calibrated;   // hub-os: our solve, needs a T-pose
   const p = on && pose && !uncal && step !== 1 && step !== 2 ?   // steps 1, 2: a provisional figure, no figures from it
      posture(pose.cur.bones, online) : { kneeL: null, kneeR: null, lean: null, hipCm: null };
-  const legsOff = [4, 5, 6, 7].some((sid) => !online.has(sid));
+  const gone = on ? notMeasured(pose?.cur, sensors) : [];      // limbs the stage leaves out
+  const legsOff = [4, 5, 6, 7].some((sid) => !online.has(sid) || gone.includes(sid));
   const dev = state?.device, rec = !!state?.recording, link = sensors?.link, fpp = link?.frames_per_packet;
   const legs = (v) => (legsOff ? '· needs legs' : v);
   // Start recording asks first when something's off; Stop never asks
@@ -63,7 +66,8 @@ export default function Live({ active = true }) {
       <div className="sub">
         {!on ? <Tag tone="warn">Not connected</Tag> : sensors && (
           <>
-            <Tag tone={off ? 'warn' : 'ok'}>{off ? `${off} sensors offline` : 'All 13 online'}</Tag>
+            <Tag tone={off ? 'warn' : 'ok'}>{off ? `${off} sensor${off === 1 ? '' : 's'} offline` : 'All 13 online'}</Tag>
+            {gone.length > 0 && !gone.includes(1) && <Tag tone="warn">{`Not drawn: ${gone.map((p) => NAMES[p]).join(', ')}`}</Tag>}
             {!hub && <Tag>Calibrate on the watch</Tag>}
             <Tag>{`${link.angle_hz.toFixed(1)} Hz`}</Tag>
           </>
@@ -95,6 +99,9 @@ export default function Live({ active = true }) {
           )}
           {on && uncal && !step && (
             <div className="live-empty"><Empty glyph="✦" title="The skier appears once you calibrate" /></div>
+          )}
+          {on && gone.includes(1) && (
+            <div className="live-empty"><Empty glyph="◐" title="No data from the waist sensor">The skier is drawn from the waist outwards, so nothing can be shown without it.</Empty></div>
           )}
           {on && (step === 1 || step === 2) && (   // the pose to copy, beside the wearer's own
             <div className="live-guide"><PoseFigure key={step} kind={step === 1 ? 'tpose' : 'armsdown'} yaw={0} /><span>Copy this pose</span></div>

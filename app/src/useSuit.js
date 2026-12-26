@@ -36,6 +36,7 @@ export function useSuit(select = (s) => s) {
   return select(useSyncExternalStore(subscribe, () => (active ? shown : last.current)));
 }
 export const getPose = () => store.pose;
+export const getSensors = () => store.sensors;
 export const getLivePose = () => store.livePose;
 export const send = (cmd) => (start(), link.send(cmd));
 /** App-side changes to the store (dismissing a toast), through the same reducer as backend messages. */

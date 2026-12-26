@@ -66,13 +66,13 @@ class BleManager(QObject):
         # 避免重复触发（用户主动disconnect也会触发此回调）
         if self.client is None:
             return
-        addr = self.connected_addr or "unknown"
         self.client = None
+        self.sig_log.emit(f"BLE disconnected unexpectedly: {self.connected_addr or 'unknown'}")   # first: the log notes the state at the drop
         self.connected_addr = None
         self.sig_disconnected.emit()
-        self.sig_log.emit(f"BLE disconnected unexpectedly: {addr}")
 
-    async def connect_device(self, address: str):
+    async def connect_device(self, address: str) -> bool:
+        """True once the suit is linked and both data channels are open; False if not, with the reason in the log."""
         # 清理旧连接
         if self.client is not None and self.client.is_connected:
             try:
@@ -105,27 +105,26 @@ class BleManager(QObject):
                 for char in service.characteristics:
                     self.sig_log.emit(f"Char UUID: {char.uuid} | Properties: {char.properties}")
 
-            self.client = client
-            # ========== 开启real通道notify，接收设备信息、姿态数据 ==========
-            try:
-                await self.client.start_notify(self.NOTIFY_REAL_UUID, self._on_notify_real)
-                self.sig_log.emit("subscribed Real notify channel")
-            except Exception as e:
-                self.sig_log.emit(f"subscribe Real notify failed: {str(e)}")
-
-            # ========== 开启IMU通道notify，接收13个传感器的四元数 ==========
-            try:
-                await self.client.start_notify(self.NOTIFY_IMU_UUID, self._on_notify_imu)
-                self.sig_log.emit("subscribed IMU notify channel")
-            except Exception as e:
-                self.sig_log.emit(f"subscribe IMU notify failed: {str(e)}")
+            self.client, self.connected_addr = client, address
+            # Real: device info, angles, file replies. IMU: the 13 pods' quaternions. Without either one there is a
+            # link but no data, so the attempt has failed: never "Connected"
+            for uuid, on_data, name, what in ((self.NOTIFY_REAL_UUID, self._on_notify_real, "Real", "angles and file replies"),
+                                              (self.NOTIFY_IMU_UUID, self._on_notify_imu, "IMU", "sensor data")):
+                try:
+                    await client.start_notify(uuid, on_data)
+                except Exception as e:
+                    raise RuntimeError(f"the channel for {what} did not open ({e})") from e
+                self.sig_log.emit(f"subscribed {name} notify channel")
+            if self.client is not client:       # the link went while the channels were opening
+                raise RuntimeError("the link was lost while its channels were opening")
 
             self.sig_connected.emit(address)
             self.sig_log.emit("Device connect success")
+            return True
 
         except asyncio.CancelledError:      # the person stopped this attempt: leave no half-open link behind
             if self.client is client:
-                self.client = None          # first, so the disconnect callback doesn't report a drop
+                self.client = self.connected_addr = None    # first, so the disconnect callback doesn't report a drop
             try:
                 await client.disconnect()
             except Exception:
@@ -133,11 +132,14 @@ class BleManager(QObject):
             raise
         except Exception as e:
             self.sig_log.emit(f"Connection failed: {str(e)}")
+            if self.client is client:
+                self.client = self.connected_addr = None    # as above
             try:
                 if client.is_connected:
                     await client.disconnect()
             except:
                 pass
+            return False
 
     async def start_scan(self):
         try:

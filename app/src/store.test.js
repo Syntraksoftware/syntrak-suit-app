@@ -53,7 +53,7 @@ describe('store', () => {
 
   it('a log line keeps the wall-clock time it arrived', () => {
     const s = reduce(initial(), { type: 'log', source: 'suit', line: 'hi', _at: 1793975000000 });
-    expect(s.log[0]).toEqual({ source: 'suit', line: 'hi', at: 1793975000000 });
+    expect(s.log[0]).toEqual({ source: 'suit', line: 'hi', at: 1793975000000, first: 1793975000000 });
   });
 
   it('the same line again right after is counted on one row, not repeated', () => {
@@ -61,8 +61,8 @@ describe('store', () => {
     for (const at of [1, 2, 3]) s = reduce(s, { type: 'log', source: 'warn', line: 'Connection failed: timeout', _at: at });
     s = reduce(s, { type: 'log', source: 'suit', line: 'Scanning for suits…', _at: 4 });
     expect(s.log).toEqual([
-      { source: 'warn', line: 'Connection failed: timeout', at: 3, n: 3 },
-      { source: 'suit', line: 'Scanning for suits…', at: 4 },
+      { source: 'warn', line: 'Connection failed: timeout', at: 3, first: 1, n: 3 },
+      { source: 'suit', line: 'Scanning for suits…', at: 4, first: 4 },
     ]);
   });
 
