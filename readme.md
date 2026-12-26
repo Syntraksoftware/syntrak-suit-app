@@ -24,6 +24,7 @@ Syntrak 套装上位机：Python 后端（BLE、协议、SD 卡、Leo 的姿态�
 - Publish both systems: `git tag v0.2.0 && git push origin v0.2.0`, from any branch. `.github/workflows/release.yml` runs the backend tests, builds, and puts the files on this repo's Releases page. No version bump, changelog, draft or signing key.
 - The builds are not notarised or signed: on a Mac, open it once, then System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway.
 - Every session's log, kept: `~/Library/Application Support/Syntrak Suit/logs/` (Mac), `%LOCALAPPDATA%\Syntrak Suit\logs\` (Windows); the Log page opens them.
+- Saving: one press on the SD card page copies a whole recording and the calibration it used to `<folder>/<day>/`, over the watch's USB cable (hub-os) or Bluetooth. Quit the app before flashing the watch: the SD card page opens the same USB port.
 - Packaged app's backend log: `~/Library/Logs/com.syntrak.suit/backend.log` (Mac), `%LOCALAPPDATA%\com.syntrak.suit\logs\backend.log` (Windows).
 
 ## 项目功能

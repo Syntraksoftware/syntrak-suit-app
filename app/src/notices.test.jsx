@@ -23,7 +23,7 @@ describe('notices in the store', () => {
     s = reduce(s, dl('completed', 'downloading'));
     expect(s.notices).toEqual([]);
     s = reduce(s, dl('completed', 'completed', 'failed'));
-    expect(s.notices.map((n) => [n.tone, n.text])).toEqual([['ok', 'Saved 2.bvh'], ['bad', 'Download failed: 3.bvh']]);
+    expect(s.notices.map((n) => [n.tone, n.text])).toEqual([['ok', 'Saved 2.bvh'], ['bad', "Couldn't save 3.bvh"]]);
   });
 });
 

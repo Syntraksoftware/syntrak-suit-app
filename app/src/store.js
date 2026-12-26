@@ -12,8 +12,9 @@ export const initial = () => ({
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
-// the SD listing and remark go too: the next suit (or this one, changed) is asked again
-const suitGone = (s) => ({ ...s, pose: null, livePose: null, sensors: null, history: {}, recSince: null, files: {}, remark: null, cal: null, calDone: null });
+// the SD listing and remark go too: the next suit (or this one, changed) is asked again. Not one read over the USB cable
+const suitGone = (s) => ({ ...s, pose: null, livePose: null, sensors: null, history: {}, recSince: null,
+  files: s.up && s.downloads?.usb ? s.files : {}, remark: null, cal: null, calDone: null });
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
 const NOTICES_MAX = 3;
@@ -73,14 +74,14 @@ export function reduce(s, m) {
     case 'remark':
       return { ...s, remark: { path: m.path, text: m.text } };
     case 'downloads': {
-      // tasks only ever get appended (a retry is a new task), so the same index is the same download
+      // one task per recording (backend/files/service.py)
       if (!s.downloads) return { ...s, downloads: m };      // first sight (app just opened): old downloads aren't news
       const before = s.downloads.tasks ?? [];
       let next = { ...s, downloads: m };
-      (m.tasks ?? []).forEach((t, i) => {
-        if (before[i] && before[i].status === t.status) return;
+      (m.tasks ?? []).forEach((t) => {
+        if (before.find((b) => b.remote === t.remote)?.status === t.status) return;
         if (t.status === 'completed') next = notify(next, 'ok', `Saved ${fileName(t.remote)}`);
-        if (t.status === 'failed') next = notify(next, 'bad', `Download failed: ${fileName(t.remote)}`);
+        if (t.status === 'failed') next = notify(next, 'bad', `Couldn't save ${fileName(t.remote)}${t.error ? `: ${t.error}` : ''}`);
       });
       return next;
     }

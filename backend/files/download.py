@@ -48,7 +48,8 @@ class DownloadTask(QObject):
         self._send_cmd = send_cmd_callback
         self._retry_count = 0
         self._max_retries = 10
-        self.start_time = None  # 下载开始时间
+        self.started, self.had = None, 0    # when this run began (monotonic) and the bytes it began with: its speed
+        self._gap_at = None                 # already asked again from here
 
         # 超时定时器：10秒没收到数据就重传
         self._timeout_timer = QTimer()
@@ -70,9 +71,8 @@ class DownloadTask(QObject):
             self.status = DownloadStatus.FAILED
             self.status_changed.emit(self.status)
             return
+        self.started, self.had, self._gap_at = time.monotonic(), self.received_size, None
         self._set_status(DownloadStatus.DOWNLOADING)
-        import time
-        self.start_time = time.time()
         self._request_batch()
 
     def pause(self):
@@ -157,8 +157,11 @@ class DownloadTask(QObject):
         elif offset < self.received_size:
             pass  # 重复块，忽略
         else:
-            # 丢块了，重传当前偏移量
-            self._request_batch()
+            # 丢块了，重传当前偏移量. Once per gap: the chunks already in the air arrive after it too, and hub-os starts
+            # the transfer over at every request (a lost request is covered by the timeout)
+            if self._gap_at != self.received_size:
+                self._gap_at = self.received_size
+                self._request_batch()
             return False
 
         self._retry_count = 0

@@ -1,8 +1,16 @@
 import asyncio
 import json
 
+import pytest
+
 from backend.files.commands import list_dir_packet, remark_packet, delete_packet, parse_chunk, select_packet
 from backend.files.service import Files
+
+
+def one(f):
+    """The state of the newest file under way (downloads() speaks of whole recordings)."""
+    t = f._mgr.tasks[-1]
+    return {"status": t.status, "received": t.received_size, "total": t.total_size, "remote": t.remote_path}
 
 
 def test_packets_match_pyqt_dialog():
@@ -42,7 +50,8 @@ def test_download_survives_page_switch(qapp, tmp_path):
     sent, changes = [], []
     f = Files(send=sent.append, download_dir=str(tmp_path))
     f.on_change = lambda: changes.append(1)
-    f.download("/sdcard/x/1.bvh")
+    f.on_list(b'{"path":"/sdcard/x","items":[{"name":"1.bvh","type":"file"}]}')
+    f.save("/sdcard/x/1")
     assert sent and sent[0][0] == 0x05                     # CMD_FILE_UPLOAD request went out
     f.on_chunk(chunk(10, 0, b"HIER"))
     f.on_batch_end(4)
@@ -50,7 +59,7 @@ def test_download_survives_page_switch(qapp, tmp_path):
     assert (tmp_path / "x" / "1.bvh").read_bytes() == b"HIERARCHY!"
     task = f.downloads()["tasks"][0]
     assert task["status"] == "completed" and task["received"] == 10 and task["total"] == 10
-    assert task["remote"] == "/sdcard/x/1.bvh" and changes
+    assert task["remote"] == "/sdcard/x/1" and changes
 
 
 def test_list_dir_command_sends_packet(hub, tmp_path):
@@ -83,13 +92,14 @@ def test_list_dir_command_sends_packet(hub, tmp_path):
 def test_pause_and_resume_continue_from_where_it_stopped(qapp, tmp_path):
     sent = []
     f = Files(send=sent.append, download_dir=str(tmp_path))
-    f.download("/sdcard/x/2.bvh")
+    f.on_list(b'{"path":"/sdcard/x","items":[{"name":"2.bvh","type":"file"}]}')
+    f.save("/sdcard/x/2")
     f.on_chunk(chunk(10, 0, b"HIER"))
-    f.pause("/sdcard/x/2.bvh")
+    f.pause("/sdcard/x/2")
     assert f.downloads()["tasks"][0]["status"] == "paused"
     sent.clear()
-    f.resume("/sdcard/x/2.bvh")
-    assert f.downloads()["tasks"][0]["status"] == "downloading"
+    f.save("/sdcard/x/2")
+    assert [t["status"] for t in f.downloads()["tasks"]] == ["downloading"]
     assert sent and sent[0][-4:] == (4).to_bytes(4, "little")    # asks for the rest, from byte 4
     f.on_chunk(chunk(10, 4, b"ARCHY!"))
     assert (tmp_path / "x" / "2.bvh").read_bytes() == b"HIERARCHY!"
@@ -101,7 +111,7 @@ def test_download_again_resumes_a_half_file_instead_of_stalling(qapp, tmp_path):
     sent = []
     f = Files(send=sent.append, download_dir=str(tmp_path))
     f.download("/sdcard/x/3.bvh")
-    assert f.downloads()["tasks"][-1]["status"] == "downloading"
+    assert one(f)["status"] == "downloading"
     assert sent and sent[0][-4:] == (4).to_bytes(4, "little")
 
 
@@ -110,7 +120,7 @@ def test_downloading_twice_does_not_start_a_second_task(qapp, tmp_path):
     f.download("/sdcard/x/20261106/1.bvh")
     f.on_chunk(chunk(10, 0, b"HIER"))
     f.download("/sdcard/x/20261106/1.bvh")                     # clicked again while it runs
-    assert len(f.downloads()["tasks"]) == 1
+    assert len(f._mgr.tasks) == 1
     f.on_chunk(chunk(10, 4, b"ARCHY!"))
     assert (tmp_path / "20261106" / "1.bvh").read_bytes() == b"HIERARCHY!"
 
@@ -147,7 +157,7 @@ def test_a_failing_file_command_keeps_the_connection(hub, tmp_path):
         async def send_command(self, data, info): pass
 
     class Boom(Files):
-        def download(self, path):
+        def save(self, path):
             raise PermissionError("read-only folder")
 
     async def main():
@@ -155,11 +165,98 @@ def test_a_failing_file_command_keeps_the_connection(hub, tmp_path):
         await server.start(port=0)
         try:
             async with connect(f"ws://127.0.0.1:{server.port}") as ws:
-                await ws.recv()
-                await ws.send(json.dumps({"cmd": "download", "path": "/x/1.bvh"}))
+                await ws.recv(), await ws.recv()        # the state, then the downloads
+                await ws.send(json.dumps({"cmd": "save", "path": "/x/1"}))
                 m = json.loads(await asyncio.wait_for(ws.recv(), 2))
                 assert m["type"] == "log" and m["source"] == "warn" and "read-only folder" in m["line"]
                 await ws.send(json.dumps({"cmd": "list_dir", "path": "/x"}))     # still connected
         finally:
             await server.stop()
     asyncio.run(main())
+
+
+def listing(f, folder, *names):
+    items = [{"name": n, "type": "file"} for n in names]
+    return f.on_list(json.dumps({"path": folder, "items": items}).encode())["items"]
+
+
+DAY, CAL = "/sdcard/Syntrak_records/20261222", "/sdcard/Syntrak_records/CAL"
+
+
+def test_a_recording_is_one_row_and_says_if_it_is_on_the_mac(tmp_path):
+    f = Files(send=lambda p: None, download_dir=str(tmp_path))
+    names = ("143329.bvh", "143329.raw", "150000.raw")
+    assert [(i["name"], i["type"], i["files"], i["saved"]) for i in listing(f, DAY, *names)] == [
+        ("143329", "rec", ["143329.bvh", "143329.raw"], False), ("150000", "rec", ["150000.raw"], False)]
+    (tmp_path / "20261222").mkdir()
+    (tmp_path / "20261222" / "143329.bvh").write_text("x")
+    assert not listing(f, DAY, *names)[0]["saved"]                      # half of it is not saved
+    (tmp_path / "20261222" / "143329.raw").write_text("x")
+    assert listing(f, DAY, *names)[0]["saved"]                          # also after the app was closed
+
+
+def asked(pkt):
+    n = int.from_bytes(pkt[3:5], "little")
+    return pkt[5:5 + n].decode()
+
+
+def test_bluetooth_save_brings_the_unlisted_files_and_the_calibration(qapp, tmp_path):
+    card = {f"{DAY}/143329.des": b"Start: x\nCalibration: CAL/20261222_143237\n", f"{DAY}/143329.raw": b"RAW",
+            f"{DAY}/143329.bvh": b"BVH", f"{CAL}/20261222_143237.cal": b"step", f"{CAL}/20261222_143237.raw": b"CALRAW"}
+    sent = []
+    f = Files(send=sent.append, download_dir=str(tmp_path))
+    f.hub_os = lambda: True
+    listing(f, DAY, "143329.bvh", "143329.raw")
+    f.save(f"{DAY}/143329")
+    told = 0
+    while sent:                                                         # the watch: answer each request in turn
+        data = card.get(asked(sent.pop(0)))
+        if data is None:
+            told += not f.on_refused(0x05, 5)                           # no such file
+        else:
+            f.on_chunk(chunk(len(data), 0, data))
+    assert told == 0                                                    # a .cal it never had is nothing to report
+    assert {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()} == {
+        p.removeprefix("/sdcard/Syntrak_records/") for p in card}
+    (t,) = f.downloads()["tasks"]
+    assert t["status"] == "completed" and t["total"] == sum(map(len, card.values()))
+
+
+def test_a_missing_listed_file_and_a_busy_hub_do_fail_the_save(qapp, tmp_path):
+    f = Files(send=lambda p: None, download_dir=str(tmp_path))
+    listing(f, DAY, "1.raw")
+    f.save(f"{DAY}/1")
+    assert f.on_refused(0x05, 5) is False
+    assert f.downloads()["tasks"][0]["status"] == "failed"
+    f = Files(send=lambda p: None, download_dir=str(tmp_path))
+    f.hub_os = lambda: True
+    listing(f, DAY, "2.raw")
+    f.save(f"{DAY}/2")                                                  # asks for 2.des first
+    assert f.on_refused(0x05, 1) is False                               # busy says nothing about the file
+    assert "failed" in [t.status for t in f._mgr.tasks]
+
+
+def test_one_lost_chunk_asks_again_once(qapp, tmp_path):
+    sent = []
+    f = Files(send=sent.append, download_dir=str(tmp_path))
+    f.download("/sdcard/x/4.bvh")
+    f.on_chunk(chunk(12, 0, b"HI"))
+    sent.clear()
+    for off in (4, 6, 8):                                               # 2 went missing, the rest was in the air
+        f.on_chunk(chunk(12, off, b"xx"))
+    assert len(sent) == 1 and sent[0][-4:] == (2).to_bytes(4, "little")
+
+
+def test_pausing_a_recording_lets_the_next_one_go(qapp, tmp_path):
+    f = Files(send=lambda p: None, download_dir=str(tmp_path))
+    listing(f, DAY, "1.raw", "1.bvh", "2.raw")
+    f.save(f"{DAY}/1"), f.save(f"{DAY}/2")
+    f.pause(f"{DAY}/1")
+    assert [t["status"] for t in f.downloads()["tasks"]] == ["paused", "downloading"]
+
+
+def test_no_save_while_the_watch_records(tmp_path):
+    f = Files(send=lambda p: None, download_dir=str(tmp_path))
+    f.recording = lambda: True
+    with pytest.raises(OSError, match="recording"):
+        f.save(f"{DAY}/1")

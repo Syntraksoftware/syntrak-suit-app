@@ -2,114 +2,133 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import SdCard, { ROOT } from './SdCard.jsx';
 import { __setStore, send } from '../useSuit.js';
-import { initial } from '../store.js';
+import { initial, reduce } from '../store.js';
 
 vi.mock('../useSuit.js', async (orig) => ({ ...(await orig()), send: vi.fn(() => true) }));
 
-const connected = (over = {}) => ({ ...initial(), up: true, state: { connected: true }, ...over });
+const D = `${ROOT}/20261106`;
+const rec = (name, over = {}) => ({ name, type: 'rec', files: [`${name}.bvh`, `${name}.raw`], size: null, saved: false, ...over });
+const FILES = { [ROOT]: [{ name: '20261106', type: 'dir' }], [D]: [rec('141203'), rec('143329'), rec('150000', { saved: true })] };
+const HUB = { fw: 'hub-os 44afd53' }, LEO = { fw: 'V1.2.3' };
+const connected = (over = {}, state = {}) => ({ ...initial(), up: true, state: { connected: true, device: HUB, ...state }, ...over });
+const show = async (store) => { await act(async () => __setStore(store)); const r = render(<SdCard />); return r; };
+const openDay = () => fireEvent.click(screen.getByText('Fri 6 Nov 2026'));
+const asked = (cmd) => send.mock.calls.map(([m]) => m).filter((m) => m.cmd === cmd);
 
 describe('SD card', () => {
   beforeEach(() => send.mockClear());
 
-  it('opening the page while connected lists the root', async () => {
-    await act(async () => __setStore(connected()));
-    render(<SdCard />);
-    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: ROOT });
+  it('opening the page lists the root, a folder when it is opened', async () => {
+    await show(connected({ files: { [ROOT]: FILES[ROOT] } }));
+    expect(asked('list_dir')).toEqual([{ cmd: 'list_dir', path: ROOT }]);
+    openDay();
+    expect(asked('list_dir')[1]).toEqual({ cmd: 'list_dir', path: D });
   });
 
-  it('clicking a folder lists it; selecting a file asks for its remark', async () => {
-    await act(async () => __setStore(connected({ files: { [ROOT]: [{ name: '20261106', type: 'dir' }] } })));
-    render(<SdCard />);
-    fireEvent.click(screen.getByText('20261106'));
-    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: `${ROOT}/20261106` });
-    await act(async () => __setStore(connected({ files: { [ROOT]: [{ name: '20261106', type: 'dir' }], [`${ROOT}/20261106`]: [{ name: '1.bvh', type: 'file' }] } })));
-    fireEvent.click(screen.getByText('1.bvh'));
-    expect(send).toHaveBeenCalledWith({ cmd: 'select', path: `${ROOT}/20261106/1.bvh` });
-    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
-    expect(send).toHaveBeenCalledWith({ cmd: 'download', path: `${ROOT}/20261106/1.bvh` });
+  it('one row per recording, newest first; Save takes the whole recording, Save all only what is not here', async () => {
+    const { container } = await show(connected({ files: FILES }));
+    openDay();
+    const rows = [...container.querySelectorAll('.trow.rec')].map((r) => r.textContent);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/^15:00:00.*✓ saved$/);
+    expect(screen.getByText('3 recordings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save 14:33:29' }));
+    expect(asked('save')).toEqual([{ cmd: 'save', path: `${D}/143329` }]);
+    expect(screen.getByText('NOTHING SELECTED')).toBeTruthy();           // Save does not also pick the row
+    send.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Save all 2' }));
+    expect(asked('save').map((m) => m.path)).toEqual([`${D}/143329`, `${D}/141203`]);
   });
 
-  it('delete asks in the page (Tauri has no window.confirm) before sending', async () => {
-    await act(async () => __setStore(connected({ files: { [ROOT]: [{ name: '20261106', type: 'dir' }] } })));
-    render(<SdCard />);
-    fireEvent.click(screen.getByText('20261106'));
+  it('a save shows how far and how long; pause, resume, and its row says the same', async () => {
+    const { container } = await show(connected({ files: FILES, downloads: { dir: '/Users/x/Desktop/bvhdownload', usb: false, tasks: [
+      { remote: `${D}/141203`, via: 'bluetooth', status: 'failed', received: 0, total: 0 },
+      { remote: `${D}/143329`, via: 'bluetooth', status: 'downloading', received: 12595, total: 43993, file: 2, files: 5, left_s: 40 },
+    ] } }));
+    openDay();
+    const card = (name) => [...container.querySelectorAll('.dl')].find((d) => d.querySelector('b').textContent === name);
+    expect(card('14:33:29').querySelector('.pct').textContent).toBe('29%');
+    expect(card('14:33:29').textContent).toMatch('12.3 KB of 43.0 KB · file 2 of 5 · 40 s left');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause 14:33:29' }));
+    expect(asked('pause_download')).toEqual([{ cmd: 'pause_download', path: `${D}/143329` }]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Resume 14:12:03' })[0]);
+    expect(asked('save')).toEqual([{ cmd: 'save', path: `${D}/141203` }]);
+    expect([...container.querySelectorAll('.trow.rec')].map((r) => r.textContent)[1]).toMatch(/29%$/);
+    expect(screen.queryByRole('button', { name: /Save all/ })).toBeNull();      // one is left, and it has its own button
+  });
+
+  it('a saved recording can be shown in Finder', async () => {
+    await show(connected({ files: FILES }));
+    openDay();
+    fireEvent.click(screen.getByText('15:00:00'));
+    fireEvent.click(screen.getByRole('button', { name: 'Show in Finder' }));
+    expect(asked('reveal')).toEqual([{ cmd: 'reveal', path: `${D}/150000` }]);
+  });
+
+  it('hub-os refuses Delete and Save remark, so they are not offered; its note is shown as text', async () => {
+    const { container } = await show(connected({ files: FILES }));
+    openDay();
+    fireEvent.click(screen.getByText('14:33:29'));
+    expect(asked('select')).toEqual([{ cmd: 'select', path: `${D}/143329.bvh` }]);
+    await act(async () => __setStore(connected({ files: FILES, remark: { path: `${D}/143329.bvh`, text: 'Dropped frames: 0' } })));
+    expect(container.querySelector('.des').textContent).toBe('Dropped frames: 0');
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save remark' })).toBeNull();
+  });
+
+  it("Leo's firmware: delete asks in the page first, then deletes every file of the recording", async () => {
+    await show(connected({ files: FILES }, { device: LEO }));
+    openDay();
+    fireEvent.click(screen.getByText('14:33:29'));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ cmd: 'delete' }));
-    expect(screen.getByText('Delete 20261106 from the suit?')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByText('Delete 20261106 from the suit?')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(asked('delete')).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete it' }));
-    expect(send).toHaveBeenCalledWith({ cmd: 'delete', path: `${ROOT}/20261106`, dir: true });
-    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: ROOT });     // and the list is re-read
+    expect(asked('delete').map((m) => m.path)).toEqual([`${D}/143329.bvh`, `${D}/143329.raw`]);
   });
 
   it('Refresh re-reads the root and every open folder, and says so until the root answers', async () => {
-    const tree = { [ROOT]: [{ name: '20261106', type: 'dir' }], [`${ROOT}/20261106`]: [{ name: '1.bvh', type: 'file' }] };
-    await act(async () => __setStore(connected({ files: tree })));
-    render(<SdCard />);
-    fireEvent.click(screen.getByText('20261106'));               // open a folder
+    await show(connected({ files: FILES }));
+    openDay();
     send.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: ROOT });
-    expect(send).toHaveBeenCalledWith({ cmd: 'list_dir', path: `${ROOT}/20261106` });
+    expect(asked('list_dir')).toEqual([{ cmd: 'list_dir', path: ROOT, retry: true }, { cmd: 'list_dir', path: D, retry: true }]);
     expect(screen.getByText('Refreshing…')).toBeTruthy();
-    await act(async () => __setStore(connected({ files: { ...tree, [ROOT]: [{ name: '20261106', type: 'dir' }, { name: '20261107', type: 'dir' }] } })));
+    await act(async () => __setStore(connected({ files: { ...FILES, [ROOT]: [...FILES[ROOT], { name: '20261107', type: 'dir' }] } })));
     expect(screen.queryByText('Refreshing…')).toBeNull();
-    expect(screen.getByText(/^Updated \d\d:\d\d:\d\d$/)).toBeTruthy();
-    expect(screen.getByText('20261107')).toBeTruthy();
+    expect(screen.getByText('Sat 7 Nov 2026')).toBeTruthy();
   });
 
-  it('downloads show numbers, pause a running one, resume a failed or paused one; the file row shows its state', async () => {
-    const f11 = `${ROOT}/20261106/11.bvh`, f1 = `${ROOT}/20261106/1.bvh`;
-    await act(async () => __setStore(connected({
-      files: { [ROOT]: [{ name: '20261106', type: 'dir' }], [`${ROOT}/20261106`]: [{ name: '11.bvh', type: 'file' }, { name: '1.bvh', type: 'file' }] },
-      downloads: { dir: '/Users/x/Desktop/bvhdownload', tasks: [
-        { remote: f11, local: '/x/11.bvh', status: 'failed', received: 0, total: 0 },
-        { remote: f1, local: '/x/1.bvh', status: 'downloading', received: 12595, total: 43993 },
-      ] },
-    })));
-    const { container } = render(<SdCard />);
-    const card = (name) => [...container.querySelectorAll('.dl')].find((d) => d.querySelector('b').textContent === name);
-    expect(card('1.bvh').querySelector('.pct').textContent).toBe('29%');
-    expect(card('1.bvh').textContent).toMatch('12.3 KB of 43.0 KB');
-    expect(card('1.bvh').querySelector('.prog')).toBeNull();          // numbers, not a bar
-    expect(card('11.bvh').textContent).toMatch('Failed · the suit sent nothing');
-    fireEvent.click(screen.getByRole('button', { name: 'Pause 1.bvh' }));
-    expect(send).toHaveBeenCalledWith({ cmd: 'pause_download', path: f1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Resume 11.bvh' }));
-    expect(send).toHaveBeenCalledWith({ cmd: 'resume_download', path: f11 });
-    fireEvent.click(screen.getByText('Fri 6 Nov 2026'));
-    fireEvent.click(screen.getAllByText('1.bvh').find((e) => e.closest('.trow')));
-    expect(screen.getByRole('button', { name: 'Download' }).disabled).toBe(true);   // already downloading: a second would corrupt it
-    const rows = [...container.querySelectorAll('.trow.file')].map((r) => r.textContent);
-    expect(rows[0]).toMatch(/^1\.bvh.*29%/);
-    expect(rows[1]).toMatch(/^11\.bvh.*failed/);
+  it('while recording nothing can be read or saved; the list is asked for again once it stops', async () => {
+    vi.useFakeTimers();
+    try {
+      await show(connected({ files: FILES }, { recording: true }));
+      openDay();
+      send.mockClear();
+      expect(screen.getByText('Recording: files can be read once you stop.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Save 14:33:29' }).disabled).toBe(true);
+      await act(async () => __setStore(connected({ files: FILES })));
+      expect(asked('list_dir')).toEqual([]);                             // the suit is still closing its files
+      await act(async () => vi.advanceTimersByTime(1500));
+      expect(asked('list_dir').map((m) => m.path)).toEqual([ROOT, D]);
+    } finally { vi.useRealTimers(); }
   });
 
-  it('not connected: one empty card with a way to Connect, no tree, no selection panel', async () => {
-    await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
-    const { container } = render(<SdCard />);
-    expect(screen.getByText('The SD card is on the suit')).toBeTruthy();
+  it('on the USB cable it works without Bluetooth, and a state message does not empty the list', async () => {
+    const store = { ...initial(), up: true, state: { connected: false }, files: FILES, downloads: { dir: '/x', usb: true, tasks: [] } };
+    await show(reduce(store, { type: 'state', connected: false, scanning: true }));
+    expect(screen.getByText('USB cable')).toBeTruthy();
+    openDay();
+    expect(screen.getByRole('button', { name: 'Save 14:33:29' }).disabled).toBe(false);
+  });
+
+  it('not connected: one empty card with a way to Connect; saves already begun stay in view', async () => {
+    const off = { ...initial(), up: true, state: { connected: false } };
+    const { container } = await show(off);
     expect(screen.getByRole('button', { name: 'Open Connect' })).toBeTruthy();
-    expect(screen.queryByText('ON THE SUIT')).toBeNull();
-    expect(screen.queryByText('NOTHING SELECTED')).toBeNull();
     expect(container.querySelector('.sd-side')).toBeNull();
-  });
-
-  it('not connected with downloads: the empty card and the Downloads panel, progress rows unchanged', async () => {
-    const f1 = `${ROOT}/20261106/1.bvh`;
-    await act(async () => __setStore({ ...initial(), up: true, state: { connected: false }, downloads: { dir: '/x', tasks: [
-      { remote: f1, local: '/x/1.bvh', status: 'paused', received: 12595, total: 43993 },
-    ] } }));
-    const { container } = render(<SdCard />);
-    expect(screen.getByText('The SD card is on the suit')).toBeTruthy();
-    expect(screen.queryByText('NOTHING SELECTED')).toBeNull();
-    const d = container.querySelector('.dl');
-    expect(d.querySelector('.pct').textContent).toBe('29%');
-    expect(d.querySelector('b').textContent).toBe('1.bvh');
-    expect(d.querySelector('.dlt')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Resume 1.bvh' }).disabled).toBe(true);   // as before: needs the suit
+    await act(async () => __setStore({ ...off, downloads: { dir: '/x', usb: false, tasks: [{ remote: `${D}/143329`, via: 'bluetooth', status: 'paused', received: 12595, total: 43993 }] } }));
+    expect(container.querySelector('.dl .pct').textContent).toBe('29%');
+    expect(screen.getByRole('button', { name: 'Resume 14:33:29' }).disabled).toBe(true);
     expect(screen.getByText('Saved to /x')).toBeTruthy();
   });
 });

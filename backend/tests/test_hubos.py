@@ -104,7 +104,8 @@ def test_cal_commands_are_not_sent_to_leos_firmware(hub):
 
 def test_a_refused_upload_fails_the_download_now(qapp, tmp_path):
     f = Files(send=lambda p: None, download_dir=str(tmp_path))
-    f.download("/sdcard/x/d/1.bvh")
+    f.on_list(b'{"path":"/sdcard/x/d","items":[{"name":"1.bvh","type":"file"}]}')
+    f.save("/sdcard/x/d/1")
     assert f.downloads()["tasks"][0]["status"] == "downloading"
     f.on_refused(0x03)                                   # not an upload: nothing happens
     assert f.downloads()["tasks"][0]["status"] == "downloading"

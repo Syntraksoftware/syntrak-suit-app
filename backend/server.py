@@ -3,7 +3,8 @@
 Out: whatever the Hub builds (state, pose, sensors, log), broadcast to every client.
 In:  {"cmd": "scan" | "connect" (address) | "disconnect" | "record" (on) | "sync_time" | "debug_log" (on)
           | "list_dir" (path) | "select" (path) | "save_remark" (path, text) | "delete" (path, dir)
-          | "download" (path) | "set_download_dir" (path) | "reconnect" | "stop_reconnect"
+          | "save" (path: folder/stem of a recording, also carries on one that stopped) | "pause_download" (path)
+          | "reveal" (path) | "set_download_dir" (path) | "reconnect" | "stop_reconnect"
           | "cal_start" | "cal_cancel" | "cal_redo" (step 1..3), hub-os only
           | "live_capture" (pose: "tpose" | "armsdown" | "squat"), our own calibration for the live_pose stream
           | "log_list" | "log_read" (name, source, q), past sessions' logs (logbook.py)}.
@@ -36,14 +37,14 @@ ORIGINS = [None, "http://localhost:1421", "tauri://localhost", "http://tauri.loc
 
 
 FILE_CMDS = {      # SD card commands: the Files service queues the packet itself
-    "list_dir": lambda f, m: f.list_dir(m["path"]),
+    "list_dir": lambda f, m: f.list_dir(m["path"], bool(m.get("retry"))),
     "select": lambda f, m: f.select(m["path"]),
     "save_remark": lambda f, m: f.save_remark(m["path"], str(m["text"])),
     "delete": lambda f, m: f.delete(m["path"], bool(m["dir"])),
-    "download": lambda f, m: f.download(m["path"]),
+    "save": lambda f, m: f.save(m["path"]),
+    "reveal": lambda f, m: f.reveal(m["path"]),
     "set_download_dir": lambda f, m: f.set_download_dir(m["path"]),
     "pause_download": lambda f, m: f.pause(m["path"]),
-    "resume_download": lambda f, m: f.resume(m["path"]),
 }
 
 
@@ -78,6 +79,8 @@ class Server:
         self.clients.add(ws)
         try:
             await ws.send(json.dumps(self.hub.state()))
+            if self.files is not None:
+                await ws.send(json.dumps(self.files.downloads()))   # saves under way, the folder, the USB cable
             async for raw in ws:
                 self._command(raw)
         finally:
@@ -142,6 +145,7 @@ class Server:
                     raise
                 except Exception as e:                  # e.g. a download folder we can't write to
                     self.broadcast(self.hub.log(f"{cmd} failed: {e}"))
+                    self.broadcast(notice("bad", f"That didn't work: {e}"))
                     return
                 if cmd != "save_remark" or not inspect.isawaitable(sent):
                     return

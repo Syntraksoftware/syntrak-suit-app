@@ -205,8 +205,9 @@ kbd.kk { font: inherit; font-size: 11.5px; font-weight: 600; color: var(--text);
 .trow { min-height: 34px; align-items: center; }
 .trow.dir .tname { font-weight: 600; } .trow .traw { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .trow .tag { font-size: 10.5px; padding: 0 8px; }
-.trow.file .tname::before { content: '▸'; color: var(--faint); margin-right: 8px; font-size: 10px; }
-.trow.file { color: var(--text); }
+.trow.rec { padding-left: 30px; } .trow.rec .tname { font-variant-numeric: tabular-nums; } .trow button.sm.right { margin-left: auto; }
+.des { font: inherit; font-size: 12px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+.sd-side .acts:empty { display: none; }
 .tstate { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .tstate.completed { color: var(--ok); } .tstate.failed { color: var(--warn); font-weight: 600; } .tstate.downloading { color: var(--est); font-weight: 600; }
 .dl { padding: 10px 0; border-bottom: 1px solid var(--line); } .dl:last-child { border-bottom: 0; }

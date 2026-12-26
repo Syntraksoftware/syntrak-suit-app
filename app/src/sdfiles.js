@@ -1,5 +1,5 @@
-// SD card listing: the suit names each day's folder YYYYMMDD. Show it as a date, newest first; a date
-// in the future means the suit's clock wasn't synced when it recorded. Files in natural order (2 before 10).
+// SD card listing, one row per recording (backend/files/service.py groups its files). The suit names each day's folder YYYYMMDD. Show it as a date, newest first; a date
+// in the future means the suit's clock wasn't synced when it recorded. Recordings newest first.
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -15,7 +15,15 @@ export function sortFolders(items, today = new Date()) {
   const rank = (n) => (!/^\d{8}$/.test(n) ? 2 : folderInfo(n, today).future ? 1 : 0);
   return [...items].sort((a, b) => rank(a.name) - rank(b.name) || (rank(a.name) < 2 ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name)));
 }
-export const sortFiles = (items) => [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+export const sortRecs = (items) => [...items].sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+
+/** '143329' → '14:33:29'; a calibration, '20261222_143237' → '22 Dec 14:32:37'; anything else as it is */
+export function recLabel(stem) {
+  const m = /^(?:\d{4}(\d\d)(\d\d)_)?(\d\d)(\d\d)(\d\d)$/.exec(stem);
+  return m ? `${m[1] ? `${+m[2]} ${MONTHS[m[1] - 1]} ` : ''}${m[3]}:${m[4]}:${m[5]}` : stem;
+}
+
+export const isSaved = (item, task) => (task ? task.status === 'completed' : item.saved);
 
 export function fmtBytes(n) {
   return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${(n / 1024).toFixed(1)} KB`;
@@ -23,14 +31,19 @@ export function fmtBytes(n) {
 
 const pct = (t) => Math.round((100 * t.received) / t.total);
 
-/** One line for a download (backend downloads message task). */
+/** 45 → '45 s left', 130 → '3 min left' */
+export const leftText = (s) => (s < 90 ? `${Math.max(1, s)} s left` : `${Math.ceil(s / 60)} min left`);
+
+/** One line for a recording being saved (backend downloads message task). Over Bluetooth the sizes are of one file. */
 export function taskText(t) {
-  if (t.status === 'completed') return `Saved · ${fmtBytes(t.total)}`;
-  if (t.status === 'failed') return t.received ? `Failed at ${pct(t)}%` : 'Failed · the suit sent nothing';
-  if (t.status === 'paused') return t.total ? `Paused · ${fmtBytes(t.received)} of ${fmtBytes(t.total)}` : 'Paused';
+  const file = t.file && t.files > 1 ? ` · file ${t.file} of ${t.files}` : '';
+  if (t.status === 'completed') return t.total ? `Saved · ${fmtBytes(t.total)}` : 'Saved';
+  if (t.status === 'failed') return `${t.error ? `Failed · ${t.error}` : t.received ? `Failed at ${pct(t)}%` : 'Failed · the suit sent nothing'}${file}`;
+  if (t.status === 'paused') return (t.total ? `Paused · ${fmtBytes(t.received)} of ${fmtBytes(t.total)}` : 'Paused') + file;
+  if (t.status === 'pending') return 'Waiting its turn';
   if (!t.total) return 'Waiting for the suit…';
-  return `${fmtBytes(t.received)} of ${fmtBytes(t.total)} · ${pct(t)}%`;
+  return `${fmtBytes(t.received)} of ${fmtBytes(t.total)}${file}${t.left_s ? ` · ${leftText(t.left_s)}` : ''}`;
 }
 
-/** The newest download task for a remote path (a retry adds a new task). */
+/** The save of a recording, by its path on the card. */
 export const taskFor = (tasks, remote) => [...(tasks ?? [])].reverse().find((t) => t.remote === remote);

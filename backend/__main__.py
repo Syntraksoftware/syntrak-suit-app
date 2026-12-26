@@ -13,12 +13,13 @@ import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QStandardPaths, QTimer  # noqa: E402
+from PyQt6.QtCore import QSettings, QStandardPaths, QTimer  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 import qasync  # noqa: E402
 
 from backend.ble.manager import BleManager  # noqa: E402
-from backend.files.service import Files  # noqa: E402
+from backend.files.service import DEFAULT_DIR, Files  # noqa: E402
+from backend.files.usb import find_port  # noqa: E402
 from backend.hub import Hub  # noqa: E402
 from backend.logbook import Logbook  # noqa: E402
 from backend.pose.engine import PoseEngine  # noqa: E402
@@ -26,6 +27,7 @@ from backend.server import Server  # noqa: E402
 
 SENSORS_MS = 200        # sensors snapshot at 5 Hz
 LIVE_MS = 50            # our live pose at 20 Hz
+USB_MS = 2000           # look for a USB cable
 
 
 def guard(fn, what, report):
@@ -72,13 +74,15 @@ def wire(ble, hub, server, files):
     ble.sig_batch_end.connect(g(files.on_batch_end, "download"))
 
     def on_result(p):
+        if p[1] and files.on_refused(p[0], p[1]):
+            return
         for m in hub.on_cmd_result(p):
             server.broadcast(m)
-        if p[1]:
-            files.on_refused(p[0])
     ble.sig_cmd_result.connect(g(on_result, "command result"))
     ble.sig_cal_status.connect(g(lambda p: server.broadcast(hub.on_cal_status(p)), "calibration"))
     files.on_change = g(lambda: server.broadcast(files.downloads()), "downloads")
+    files.on_listed = g(server.broadcast, "file list")
+    files.on_problem = g(report, "files")
     return g
 
 
@@ -106,7 +110,11 @@ def main():
     asyncio.set_event_loop(loop)
     ble = BleManager()
     hub = Hub(PoseEngine())
-    files = Files(send=lambda pkt: asyncio.ensure_future(ble.send_command(pkt, "FileOp")))
+    kept = QSettings("Syntrak", "Syntrak Suit")
+    files = Files(send=lambda pkt: asyncio.ensure_future(ble.send_command(pkt, "FileOp")),
+                  download_dir=kept.value("download_dir", DEFAULT_DIR), find_port=find_port)
+    files.on_dir = lambda path: kept.setValue("download_dir", path)
+    files.hub_os, files.recording = lambda: hub.hub_os, lambda: hub.state()["recording"]
     data = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
     server = Server(hub, ble, files, Logbook(os.path.join(data, "Syntrak Suit", "logs")))
     g = wire(ble, hub, server, files)
@@ -122,6 +130,10 @@ def main():
     live = QTimer()
     live.timeout.connect(g(lambda: ble.is_connected() and server.broadcast(hub.live.frame(time.monotonic())), "live pose"))
     live.start(LIVE_MS)
+
+    cable = QTimer()
+    cable.timeout.connect(g(files.check_usb, "USB"))
+    cable.start(USB_MS)
 
     with loop:
         try:
