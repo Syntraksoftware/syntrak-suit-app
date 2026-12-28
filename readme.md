@@ -25,6 +25,7 @@ Syntrak 套装上位机：Python 后端（BLE、协议、SD 卡、Leo 的姿态�
 - The builds are not notarised or signed: on a Mac, open it once, then System Settings, Privacy & Security, Open Anyway; on Windows, More info, Run anyway.
 - Every session's log, kept: `~/Library/Application Support/Syntrak Suit/logs/` (Mac), `%LOCALAPPDATA%\Syntrak Suit\logs\` (Windows); the Log page opens them.
 - Saving: one press on the SD card page copies a whole recording and the calibration it used to `<folder>/<day>/`, over the watch's USB cable (hub-os) or Bluetooth. Quit the app before flashing the watch: the SD card page opens the same USB port.
+- Solving: once a recording is saved, the app solves it with the solver in a `syntrak-motion` checkout on the same computer (private, so not in this repo; needs `uv`). Set its folder once in Settings. Results go to `<download folder>-takes/<day>_<time>/results/<solution>/motion.bvh`; the saved files are only read.
 - Packaged app's backend log: `~/Library/Logs/com.syntrak.suit/backend.log` (Mac), `%LOCALAPPDATA%\com.syntrak.suit\logs\backend.log` (Windows).
 
 ## 项目功能

@@ -5,6 +5,7 @@ In:  {"cmd": "scan" | "connect" (address) | "disconnect" | "record" (on) | "sync
           | "list_dir" (path) | "select" (path) | "save_remark" (path, text) | "delete" (path, dir)
           | "save" (path: folder/stem of a recording, also carries on one that stopped) | "pause_download" (path)
           | "reveal" (path) | "set_download_dir" (path) | "reconnect" | "stop_reconnect"
+          | "solve" (path: day/stem) | "reveal_solved" (path) | "set_solver_dir" (path), our solver (files/solver.py)
           | "cal_start" | "cal_cancel" | "cal_redo" (step 1..3), hub-os only
           | "live_capture" (pose: "tpose" | "armsdown" | "squat"), our own calibration for the live_pose stream
           | "log_list" | "log_read" (name, source, q), past sessions' logs (logbook.py)}.
@@ -46,11 +47,16 @@ FILE_CMDS = {      # SD card commands: the Files service queues the packet itsel
     "set_download_dir": lambda f, m: f.set_download_dir(m["path"]),
     "pause_download": lambda f, m: f.pause(m["path"]),
 }
+SOLVE_CMDS = {
+    "solve": lambda s, m: s.solve(m["path"]),
+    "reveal_solved": lambda s, m: s.reveal(m["path"]),
+    "set_solver_dir": lambda s, m: s.set_folder(m["path"]),
+}
 
 
 class Server:
-    def __init__(self, hub, suit, files=None, logbook=None):
-        self.hub, self.suit, self.files, self.logbook = hub, suit, files, logbook
+    def __init__(self, hub, suit, files=None, logbook=None, solver=None):
+        self.hub, self.suit, self.files, self.logbook, self.solver = hub, suit, files, logbook, solver
         self.clients = set()
         self.port = None
         self._server = None
@@ -83,6 +89,8 @@ class Server:
             await ws.send(json.dumps(self.hub.state()))
             if self.files is not None:
                 await ws.send(json.dumps(self.files.downloads()))   # saves under way, the folder, the USB cable
+            if self.solver is not None:
+                await ws.send(json.dumps(self.solver.message()))
             async for raw in ws:
                 self._command(raw)
         finally:
@@ -149,9 +157,9 @@ class Server:
             elif cmd == "debug_log":
                 log_util.DEBUG_LOG = bool(msg["on"])
                 return
-            elif cmd in FILE_CMDS and self.files is not None:
+            elif cmd in FILE_CMDS and self.files is not None or cmd in SOLVE_CMDS and self.solver is not None:
                 try:
-                    sent = FILE_CMDS[cmd](self.files, msg)
+                    sent = FILE_CMDS[cmd](self.files, msg) if cmd in FILE_CMDS else SOLVE_CMDS[cmd](self.solver, msg)
                 except (ValueError, KeyError, TypeError):
                     raise
                 except Exception as e:                  # e.g. a download folder we can't write to

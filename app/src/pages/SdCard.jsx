@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
 import { go } from '../shell/useRoute.js';
+import Solved from './Solved.jsx';
 import { isHubOs } from '../hubos.js';
 import { Fig, Tag, Row, Empty } from '../ui.jsx';
 import { folderInfo, sortFolders, sortRecs, recLabel, isSaved, fmtBytes, taskText, taskFor } from '../sdfiles.js';
@@ -58,7 +59,7 @@ function Folder({ item, files, open, sel, tasks, can, onOpen, onSelect }) {
 }
 
 export default function SdCard() {
-  const s = useSuit((x) => x), { state, files, remark, downloads } = s;
+  const s = useSuit((x) => x), { state, files, remark, downloads, solves } = s;
   const linked = !!state?.connected, usb = !!downloads?.usb, on = linked || usb, rec = !!state?.recording, hub = isHubOs(s);
   const [open, setOpen] = useState(new Set()), [sel, setSel] = useState(null), [note, setNote] = useState('');
   const [refreshing, setRefreshing] = useState(null);      // the root listing we're waiting to see replaced
@@ -104,6 +105,7 @@ export default function SdCard() {
     refresh();                                              // show it gone
   };
   const tasks = downloads?.tasks ?? [], shown = [...tasks].reverse();
+  const side = on || shown.length > 0 || solves?.recs.length > 0;
   const task = sel && taskFor(tasks, sel.path), saved = sel && isSaved(sel.item, task);
   return (
     <div className="page">
@@ -114,7 +116,7 @@ export default function SdCard() {
         <span className="grow" />
         <button type="button" disabled={!on || rec || !!refreshing} onClick={refresh}>Refresh</button>
       </div>
-      <div className={`sd-ws pad${on || shown.length ? '' : ' solo'}`}>
+      <div className={`sd-ws pad${side ? '' : ' solo'}`}>
         {!on ? (
           <div className="sd-empty">
             <Empty glyph="▤" title="The SD card is on the suit"
@@ -131,7 +133,7 @@ export default function SdCard() {
               ))}</div>}
           </Fig>
         )}
-        {(on || shown.length > 0) && <div className="sd-side">
+        {side && <div className="sd-side">
           {on && <Fig no={sel ? recLabel(sel.item.name) : 'NOTHING SELECTED'} ti={sel ? 'RECORDING' : ''}>
             {!sel ? <p className="hint">Pick a recording to see what is in it</p> : (
               <>
@@ -178,6 +180,7 @@ export default function SdCard() {
               );
             })}
           </Fig>
+          {solves && <Solved solves={solves} />}
         </div>}
       </div>
     </div>

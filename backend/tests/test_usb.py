@@ -110,6 +110,18 @@ def test_a_whole_recording_over_the_cable(qapp, tmp_path, hexed):
         "20261222/143329.raw", "20261222/143329.imu", "20261222/143329.des", "CAL/20261222_143237.cal"}
 
 
+def test_a_cable_save_tells_the_solver_once_all_of_it_is_here(qapp, tmp_path):
+    watch, saved = Watch(), []
+
+    async def main():
+        f = files(watch, tmp_path)
+        f.on_saved = lambda path: saved.append((path, (tmp_path / "CAL" / "20261222_143237.cal").exists()))
+        f.save(f"{ROOT}/20261222/143329")
+        await until(lambda: f.downloads()["tasks"][0]["status"] in ("completed", "failed"))
+    asyncio.run(main())
+    assert saved == [(f"{ROOT}/20261222/143329", True)]
+
+
 def test_a_file_that_stays_damaged_fails_and_leaves_nothing(qapp, tmp_path):
     watch = Watch(damage=99)
 

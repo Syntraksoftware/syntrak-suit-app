@@ -19,6 +19,7 @@ import qasync  # noqa: E402
 
 from backend.ble.manager import BleManager  # noqa: E402
 from backend.files.service import DEFAULT_DIR, Files  # noqa: E402
+from backend.files.solver import Solver  # noqa: E402
 from backend.files.usb import find_port  # noqa: E402
 from backend.hub import Hub  # noqa: E402
 from backend.logbook import Logbook  # noqa: E402
@@ -113,11 +114,16 @@ def main():
     kept = QSettings("Syntrak", "Syntrak Suit")
     files = Files(send=lambda pkt: asyncio.ensure_future(ble.send_command(pkt, "FileOp")),
                   download_dir=kept.value("download_dir", DEFAULT_DIR), find_port=find_port)
-    files.on_dir = lambda path: kept.setValue("download_dir", path)
+    solver = Solver(files, kept.value("solver_dir", ""))
+    solver.on_folder = lambda path: kept.setValue("solver_dir", path)
+    files.on_dir = lambda path: (kept.setValue("download_dir", path), solver.on_change())
     files.hub_os, files.recording = lambda: hub.hub_os, lambda: hub.state()["recording"]
     data = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
-    server = Server(hub, ble, files, Logbook(os.path.join(data, "Syntrak Suit", "logs")))
+    server = Server(hub, ble, files, Logbook(os.path.join(data, "Syntrak Suit", "logs")), solver)
     g = wire(ble, hub, server, files)
+    solver.on_change = g(lambda: server.broadcast(solver.message()), "solver")
+    solver.on_problem = lambda text: server.broadcast(hub.log(text))
+    files.on_saved = g(solver.saved, "solver")
     timer = QTimer()
     def tick():
         if ble.is_connected():

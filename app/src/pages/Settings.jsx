@@ -1,4 +1,4 @@
-// Settings: how angles are shown (wrapped ±180° or as the suit sends them) and where downloads go.
+// Settings: how angles are shown (wrapped ±180° or as the suit sends them) , where downloads go and where our solver is.
 import { useEffect, useState } from 'react';
 import { useSuit, send } from '../useSuit.js';
 import { angleMode } from '../sensors.js';
@@ -9,8 +9,10 @@ import pkg from '../../package.json';
 const SHORTCUTS = [['1 – 8', 'Open a tab, in rail order'], ['R', 'Start or stop recording, on Live'], ['Esc', 'Cancel the check before recording']];
 
 export default function Settings() {
-  const downloads = useSuit((s) => s.downloads), state = useSuit((s) => s.state);
+  const downloads = useSuit((s) => s.downloads), state = useSuit((s) => s.state), solves = useSuit((s) => s.solves);
   const [mode, setMode] = useState(angleMode()), [dir, setDir] = useState(downloads?.dir ?? '');
+  const [solver, setSolver] = useState(solves?.folder ?? '');
+  useEffect(() => { if (solves?.folder) setSolver(solves.folder); }, [solves?.folder]);
   useEffect(() => { if (downloads?.dir) setDir(downloads.dir); }, [downloads?.dir]);
   const pick = (m) => { setMode(m); try { localStorage.setItem('suit.angles', m); } catch { /* private mode: keep the session choice */ } };
   return (
@@ -27,6 +29,14 @@ export default function Settings() {
           <Row k="Saving to">{downloads?.dir}</Row>
           <input className="search wide" value={dir} placeholder="~/Desktop/bvhdownload" onChange={(e) => setDir(e.target.value)} />
           <button type="button" disabled={!dir} onClick={() => send({ cmd: 'set_download_dir', path: dir })}>Change</button>
+        </Fig>
+        <Fig no="OUR SOLVER">
+          <Row k="Runs from" tone={solves?.folder ? undefined : 'k'}>{solves?.folder || 'Not set up'}</Row>
+          <Row k="Solved files go to">{solves?.takes}</Row>
+          {solves?.problem && <p className="hint" role="alert">{solves.problem}</p>}
+          <input className="search wide" value={solver} placeholder="The syntrak-motion folder on this Mac" onChange={(e) => setSolver(e.target.value)} />
+          <button type="button" disabled={!solver} onClick={() => send({ cmd: 'set_solver_dir', path: solver })}>Use this solver</button>
+          <p className="hint">Every recording is solved once it is saved. The results are on the SD card page.</p>
         </Fig>
         </div>
         <div className="set-col">
