@@ -25,7 +25,7 @@ describe('sd card listing', () => {
     expect(taskText({ status: 'downloading', received: 0, total: 0 })).toBe('Waiting for the suit…');
     expect(taskText({ status: 'completed', received: 43993, total: 43993 })).toBe('Saved · 43.0 KB');
     expect(taskText({ status: 'failed', received: 0, total: 0 })).toBe('Failed · the suit sent nothing');
-    expect(taskText({ status: 'failed', received: 100, total: 400 })).toBe('Failed at 25%');
+    expect(taskText({ status: 'failed', received: 100, total: 200, done: 0.25 })).toBe('Failed at 25%');
     expect(taskText({ status: 'downloading', received: 1024, total: 2048, file: 2, files: 5, left_s: 40 })).toBe('1.0 KB of 2.0 KB · file 2 of 5 · 40 s left');
     expect(taskText({ status: 'downloading', received: 1024, total: 2048, left_s: 130 })).toBe('1.0 KB of 2.0 KB · 3 min left');
   });

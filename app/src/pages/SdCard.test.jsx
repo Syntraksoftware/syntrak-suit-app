@@ -43,17 +43,17 @@ describe('SD card', () => {
   it('a save shows how far and how long; pause, resume, and its row says the same', async () => {
     const { container } = await show(connected({ files: FILES, downloads: { dir: '/Users/x/Desktop/bvhdownload', usb: false, tasks: [
       { remote: `${D}/141203`, via: 'bluetooth', status: 'failed', received: 0, total: 0 },
-      { remote: `${D}/143329`, via: 'bluetooth', status: 'downloading', received: 12595, total: 43993, file: 2, files: 5, left_s: 40 },
+      { remote: `${D}/143329`, via: 'bluetooth', status: 'downloading', received: 12595, total: 43993, done: 0.62, file: 4, files: 5, left_s: 40 },
     ] } }));
     openDay();
     const card = (name) => [...container.querySelectorAll('.dl')].find((d) => d.querySelector('b').textContent === name);
-    expect(card('14:33:29').querySelector('.pct').textContent).toBe('29%');
-    expect(card('14:33:29').textContent).toMatch('12.3 KB of 43.0 KB · file 2 of 5 · 40 s left');
+    expect(card('14:33:29').querySelector('.pct').textContent).toBe('62%');        // of the recording, not of the file
+    expect(card('14:33:29').textContent).toMatch('12.3 KB of 43.0 KB · file 4 of 5 · 40 s left');
     fireEvent.click(screen.getByRole('button', { name: 'Pause 14:33:29' }));
     expect(asked('pause_download')).toEqual([{ cmd: 'pause_download', path: `${D}/143329` }]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Resume 14:12:03' })[0]);
     expect(asked('save')).toEqual([{ cmd: 'save', path: `${D}/141203` }]);
-    expect([...container.querySelectorAll('.trow.rec')].map((r) => r.textContent)[1]).toMatch(/29%$/);
+    expect([...container.querySelectorAll('.trow.rec')].map((r) => r.textContent)[1]).toMatch(/62%$/);
     expect(screen.queryByRole('button', { name: /Save all/ })).toBeNull();      // one is left, and it has its own button
   });
 
@@ -126,7 +126,7 @@ describe('SD card', () => {
     const { container } = await show(off);
     expect(screen.getByRole('button', { name: 'Open Connect' })).toBeTruthy();
     expect(container.querySelector('.sd-side')).toBeNull();
-    await act(async () => __setStore({ ...off, downloads: { dir: '/x', usb: false, tasks: [{ remote: `${D}/143329`, via: 'bluetooth', status: 'paused', received: 12595, total: 43993 }] } }));
+    await act(async () => __setStore({ ...off, downloads: { dir: '/x', usb: false, tasks: [{ remote: `${D}/143329`, via: 'bluetooth', status: 'paused', received: 12595, total: 43993, done: 0.29 }] } }));
     expect(container.querySelector('.dl .pct').textContent).toBe('29%');
     expect(screen.getByRole('button', { name: 'Resume 14:33:29' }).disabled).toBe(true);
     expect(screen.getByText('Saved to /x')).toBeTruthy();

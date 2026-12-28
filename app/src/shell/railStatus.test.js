@@ -54,9 +54,9 @@ describe('railStatus', () => {
   });
 
   it('SD card: percent while downloading, Failed if the latest try failed, else quiet', () => {
-    const t = (remote, status, received = 0, total = 0) => ({ remote, status, received, total });
-    expect(rs(base({ downloads: { tasks: [t('a', 'completed'), t('b', 'downloading', 25, 100), t('c', 'downloading', 90, 100)] } })).sd).toMatchObject({ tone: 'est', badge: '25%' });
-    expect(rs(base({ downloads: { tasks: [t('a', 'downloading', 5, 0)] } })).sd.badge).toBe('…');
+    const t = (remote, status, done = null) => ({ remote, status, done });
+    expect(rs(base({ downloads: { tasks: [t('a', 'completed'), t('b', 'downloading', 0.25), t('c', 'downloading', 0.9)] } })).sd).toMatchObject({ tone: 'est', badge: '25%' });
+    expect(rs(base({ downloads: { tasks: [t('a', 'downloading')] } })).sd.badge).toBe('…');
     expect(rs(base({ downloads: { tasks: [t('a', 'failed'), t('b', 'completed')] } })).sd).toMatchObject({ tone: 'warn', badge: 'Failed' });
     expect(rs(base({ downloads: { tasks: [t('a', 'failed'), t('a', 'completed')] } })).sd).toMatchObject({ tone: null, badge: null });   // retried OK
     expect(rs(base()).sd).toMatchObject({ tone: null, badge: null });

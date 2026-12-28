@@ -2,7 +2,7 @@
 // tone: 'ok' | 'warn' | 'bad' | 'est' | 'off' | null (null = the normal grey).
 import { ROUTES } from './routes.js';
 import { onlineSet } from '../ui.jsx';
-import { taskFor } from '../sdfiles.js';
+import { pctOf, taskFor } from '../sdfiles.js';
 
 const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const quiet = { tone: null, pulse: false, badge: null };
@@ -38,7 +38,7 @@ export function railStatus(s, now = Date.now()) {
 
   const tasks = s.downloads?.tasks ?? [];
   const dl = tasks.find((t) => t.status === 'downloading');
-  if (dl) set('sd', { tone: 'est', badge: dl.total ? `${Math.round((100 * dl.received) / dl.total)}%` : '…' });
+  if (dl) set('sd', { tone: 'est', badge: pctOf(dl) == null ? '…' : `${pctOf(dl)}%` });
   else if ([...new Set(tasks.map((t) => t.remote))].some((r) => taskFor(tasks, r).status === 'failed')) set('sd', { tone: 'warn', badge: 'Failed' });
 
   const n = (s.errors ?? 0) - (s.errorsSeen ?? 0);
