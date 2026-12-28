@@ -31,6 +31,18 @@ describe('Sensors', () => {
     expect(screen.getByText('Open in Graphs ›')).toBeTruthy();
   });
 
+  it('sensor to watch: a line and a rate per sensor, weak and off ones marked; without the packet it says so', async () => {
+    const pods = (o) => Object.fromEntries([...Array(13)].map((_, i) => [i + 1, { hz: 59.9, raw: 0, ...o[i + 1] }]));
+    const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
+    await act(async () => __setStore(on));
+    expect(screen.getByText('This watch firmware does not report it.')).toBeTruthy();
+    await act(async () => __setStore({ ...on, podRate: [[1, pods({})], [2, pods({ 2: { hz: 41 }, 3: { hz: 0 }, 4: { hz: 20, raw: 104 } })]] }));
+    const rows = [...container.querySelectorAll('.wl')];
+    expect(rows.slice(0, 4).map((r) => [r.classList[1], r.lastChild.textContent])).toEqual([['ok', '60 Hz'], ['warn', '41 Hz'], ['off', 'off'], ['ok', '20 Hz +104']]);
+    expect(rows.length).toBe(13);
+    expect(screen.getByText('2 WEAK OR OFF')).toBeTruthy();
+  });
+
   it('not connected: figures and rows read ·', async () => {
     const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));

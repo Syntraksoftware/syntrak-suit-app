@@ -32,6 +32,8 @@ class BleManager(QObject):
     sig_cmd_result = pyqtSignal(bytes)  # hub-os CMD_RESULT payload: cmd u8, status u8, detail u16
     sig_cal_status = pyqtSignal(bytes)  # hub-os CAL_STATUS payload (14 bytes after the header)
 
+    sig_pod_rate = pyqtSignal(bytes)  # hub-os POD_RATE payload (56 bytes after the header)
+
     def __init__(self):
         super().__init__()
         self.client: BleakClient | None = None
@@ -273,6 +275,8 @@ class BleManager(QObject):
                 self.sig_cmd_result.emit(payload)
             elif pkg_type == 0x13:
                 self.sig_cal_status.emit(payload)
+            elif pkg_type == 0x14:
+                self.sig_pod_rate.emit(payload)
 
     def _on_notify_imu(self, sender, data: bytes):
         """

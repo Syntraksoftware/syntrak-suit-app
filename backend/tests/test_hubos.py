@@ -56,6 +56,17 @@ def test_cal_status(hub):
                                {"result": "no_squat", "pod": None}]
 
 
+def test_pod_rate_from_two_counts(hub):
+    pkt = lambda ms, quat, raw: struct.pack("<I26H", ms, *[quat] * 12, 0, *[raw] * 13)      # noqa: E731
+    assert hub.on_pod_rate(pkt(1000, 65530, 0)) is None         # one count is no rate
+    m = hub.on_pod_rate(pkt(3000, 114, 208))                    # a packet was lost, and the count wrapped
+    assert m["type"] == "pod_rate" and m["pods"]["1"] == {"hz": 60.0, "raw": 104.0}
+    assert m["pods"]["13"]["hz"] == 0.0                         # silent
+    assert hub.on_pod_rate(pkt(500, 10, 0)) is None             # the watch restarted
+    hub.set_connected(None)
+    assert hub.on_pod_rate(pkt(1500, 70, 0)) is None
+
+
 def test_cal_gone_once_after_the_hub_stops_sending(hub):
     assert hub.cal_gone(5.0) is None                     # never calibrated
     hub.on_cal_status(cal(2, 100, 0, 0, 0), now=10.0)

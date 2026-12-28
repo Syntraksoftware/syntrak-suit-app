@@ -8,12 +8,13 @@ export const initial = () => ({
   up: false, state: null, sensors: null, pose: null, livePose: null, log: [], history: {},
   files: {}, remark: null, downloads: null, notices: [],
   logSessions: null, logHistory: null,        // saved logs (backend/logbook.py): the list · the one last asked for
+  podRate: [],                                // hub-os: [[t, {pod: {hz, raw}}]], pod to watch over CAN, the last minute
   cal: null, calDone: null,                   // hub-os: the live CAL_STATUS (null when the hub stops sending) · the last result it showed
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
 // the SD listing and remark go too: the next suit (or this one, changed) is asked again. Not one read over the USB cable
-const suitGone = (s) => ({ ...s, pose: null, livePose: null, sensors: null, history: {}, recSince: null,
+const suitGone = (s) => ({ ...s, pose: null, livePose: null, sensors: null, history: {}, podRate: [], recSince: null,
   files: s.up && s.downloads?.usb ? s.files : {}, remark: null, cal: null, calDone: null });
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
@@ -50,6 +51,10 @@ export function reduce(s, m) {
         history[sid] = h;
       }
       return { ...s, pose: { cur: m, prev: s.pose?.cur ?? m, tCur: t, tPrev: s.pose?.tCur ?? t }, history };
+    }
+    case 'pod_rate': {
+      const t = m._t ?? 0;
+      return { ...s, podRate: [...s.podRate.filter(([tt]) => t - tt <= HISTORY_S), [t, m.pods]] };
     }
     case 'live_pose':                           // our own chain (backend/live.py): joint positions, cm
       return { ...s, livePose: m };
