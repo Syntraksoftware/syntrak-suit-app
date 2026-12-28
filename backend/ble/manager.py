@@ -12,6 +12,8 @@ WRITE_CHAR_UUID = "c0b0a090-8070-6050-4030-2013ddffbbaa" # command
 NOTIFY_REAL_UUID = "c0b0a090-8070-6050-4030-2011ddddbbaa" #
 NOTIFY_IMU_UUID  = "c0b0a090-8070-6050-4030-2012ddeebbaa" # 传感器四元数(ble_imu_pkt_t)
 
+WRITE_S = 3.0       # the watch answers a write within 0.1 s; after this it never will, and no other write can pass it
+
 class BleManager(QObject):
     sig_log = pyqtSignal(str)
     sig_scan_start = pyqtSignal()
@@ -172,7 +174,15 @@ class BleManager(QObject):
             # 但 macOS CoreBluetooth 会静默丢弃 → 文件列表/录制/对时全无反应。
             # one at a time: on a Mac, bleak loses the first of two overlapping writes for good (KeyError 21)
             async with self._write_lock:
-                await self.client.write_gatt_char(self.WRITE_CHAR_UUID, data, response=True)
+                client = self.client
+                if client is None:                  # the link went while this one waited its turn
+                    return False
+                try:
+                    await asyncio.wait_for(client.write_gatt_char(self.WRITE_CHAR_UUID, data, response=True), WRITE_S)
+                except asyncio.TimeoutError:        # macOS would wait 30 s and then cut the link itself: do it now, the server reconnects
+                    self.sig_log.emit(f"{cmdinfo} command got no answer in {WRITE_S:.0f} s: opening the Bluetooth link again")
+                    await client.disconnect()
+                    return False
             return True
         except Exception as e:
             self.sig_log.emit(f"{cmdinfo} command send failed: {str(e)}")

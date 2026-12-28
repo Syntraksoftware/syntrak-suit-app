@@ -57,6 +57,7 @@ class Server:
         self._tasks = set()
         self._reconnecting = None   # the one reconnect loop, so stopping it also stops an attempt in flight
         self._connecting = (None, None)   # the person's own connect: address, task
+        self._stop_again = False    # Stop was pressed and never reached the suit: sent again once the link is back
         self._auto_sync = None      # the clock set after a connect, dropped if the link goes first
 
     async def start(self, host: str = "127.0.0.1", port: int = 8765):
@@ -113,8 +114,9 @@ class Server:
                 job = self._after(stopping, self.suit.disconnect)
             elif cmd == "record":
                 on = bool(msg["on"])
+                self._stop_again = False
                 job = self._told(self.suit.send_command(record_packet(on), "Record"),
-                                 fail=f"Couldn't {'start' if on else 'stop'} recording: the suit didn't answer")
+                                 fail="Couldn't start recording: the suit didn't answer") if on else self._stop_recording()
             elif cmd in CAL_CMDS:
                 packet = cal_packet(cmd, int(msg["step"]) if cmd == "cal_redo" else 0)
                 if not self.hub.hub_os:                 # Leo's firmware: calibration runs on the watch
@@ -188,6 +190,11 @@ class Server:
         elif done is not False and ok:
             self.broadcast(notice("ok", ok))
 
+    async def _stop_recording(self):
+        if not await self.suit.send_command(record_packet(False), "Record"):
+            self._stop_again = True
+            self.broadcast(notice("bad", "The suit didn't answer Stop. Sending it again once the link is back; the key on the watch stops it too"))
+
     def sync_time(self, auto=False):
         packet = sync_time_packet(int(time.time()), time.localtime().tm_gmtoff)   # tm_gmtoff counts daylight saving
         return self._told(self.suit.send_command(packet, "Time Sync"),
@@ -198,6 +205,9 @@ class Server:
         """Just connected: set the suit's clock (recordings are filed by date), unless it's recording.
         Back from a drop that happened mid-recording: never touch the clock. Otherwise wait for the suit's
         info packet (the recording flag comes with it); without it we can't know, so don't sync."""
+        if self._stop_again:
+            self._stop_again = False
+            self._spawn(self._stop_recording())
         if self.hub.rejoined_recording:
             return
 

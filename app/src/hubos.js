@@ -10,7 +10,7 @@ export const POD = {
 export const CAL_STEPS = [
   ['Arms out', 'T-pose: arms straight out to the sides, level. Stay still for 8 s.', 8000],
   ['Arms down', 'Stand tall, arms down by your sides. Stay still for 13 s.', 13000],
-  ['Squat 3 times', 'Three slow squats within 25 s.', 25000],
+  ['Squat 3 times', 'Three slow squats within 15 s.', 15000],
 ];
 
 /** DEV_INFO's sw_ver says "hub-os …"; a CAL_STATUS before it says so too. */

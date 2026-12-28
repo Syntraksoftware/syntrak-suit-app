@@ -135,3 +135,29 @@ def test_a_drop_names_the_suit_and_is_logged_before_the_state_goes(qapp, monkeyp
     assert ok is True and ("connected", "AA") in said
     ble._on_ble_disconnected(ble.client)
     assert said[-2:] == ["BLE disconnected unexpectedly: AA", "dropped"]
+
+
+def test_a_write_the_watch_never_answers_reopens_the_link(qapp, monkeypatch):
+    """2026-12-28: one lost answer held every later Stop for 30 s. The link is cut at WRITE_S and those waiting fail at once."""
+    import asyncio
+    import backend.ble.manager as mgr
+    monkeypatch.setattr(mgr, "WRITE_S", 0.02)
+    ble, drops = mgr.BleManager(), []
+    ble.sig_disconnected.connect(lambda: drops.append(1))
+
+    class Client:
+        is_connected, writes = True, 0
+
+        async def write_gatt_char(self, *a, **k):
+            self.writes += 1
+            await asyncio.Event().wait()
+
+        async def disconnect(self):
+            self.is_connected = False
+            ble._on_ble_disconnected(self)
+
+    async def go():
+        ble.client = c = Client()
+        done = await asyncio.wait_for(asyncio.gather(*(ble.send_command(b"x", n) for n in ("Calibration", "Record", "Record"))), 1)
+        assert done == [False] * 3 and c.writes == 1 and drops == [1]
+    asyncio.run(go())

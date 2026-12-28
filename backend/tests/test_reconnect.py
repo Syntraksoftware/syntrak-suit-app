@@ -376,3 +376,21 @@ def test_connect_pressed_twice_is_one_attempt_and_another_suit_or_disconnect_end
         asyncio.run(main())
         assert (suit.connected, suit.tries) == (connected, tries), second
         hub.set_connected(None)
+
+
+def test_a_stop_the_suit_never_got_is_sent_again_after_the_reconnect(hub):
+    async def main():
+        suit = Suit(hub, ok=False)
+        s = server_for(hub, suit)
+        hub.set_connected("AA")
+        s._command('{"cmd": "record", "on": false}')
+        await settle(s)
+        assert suit.sent == ["Record"] and any(m["type"] == "notice" for m in s.sent)
+        suit.ok, hub.rejoined_recording = True, True
+        s.on_connected()
+        await settle(s)
+        assert suit.sent == ["Record", "Record"]
+        s.on_connected()                                 # once it got through, never again
+        await settle(s)
+        assert suit.sent == ["Record", "Record"]
+    asyncio.run(main())
