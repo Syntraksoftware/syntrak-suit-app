@@ -2,7 +2,7 @@
 // backend's state message (and whether sensor snapshots are arriving).
 import { useState, useEffect, useRef } from 'react';
 import { useSuit, send } from '../useSuit.js';
-import { Fig, Tag, Row, Big, onlineSet } from '../ui.jsx';
+import { Fig, Tag, Row, Big, onlineSet, LOW_BATTERY, BatteryVolts } from '../ui.jsx';
 import { go } from '../shell/useRoute.js';
 import { ROOT } from './SdCard.jsx';
 import { folderInfo, sortFolders } from '../sdfiles.js';
@@ -84,7 +84,7 @@ export default function Connect() {
             <Tag tone="ok">Connected</Tag>
           </div>
           <div className="tiles3">
-            <Big label="BATTERY" value={dev ? dev.battery : null} unit="%" />
+            <Big label="BATTERY" value={dev ? dev.battery : null} unit="%" tone={dev?.battery != null && dev.battery < LOW_BATTERY ? 'bad' : undefined} />
             <Big label="SENSORS" value={sensors ? onlineSet(sensors).size : null} unit="/13" />
             <Big label="LINK" value={sensors?.link ? sensors.link.angle_hz.toFixed(1) : null} unit="/s" />
           </div>
@@ -101,6 +101,7 @@ export default function Connect() {
         <Fig no="THIS SUIT" ti={dev ? 'GEN1' : ''}>
           <Row k="Hardware">{dev?.hw}</Row>
           <Row k="Firmware">{dev?.fw}</Row>
+          <BatteryVolts dev={dev} />
           <Row k="Recording" tone="k">{state.recording ? 'on' : 'off'}</Row>
         </Fig>
         <Fig no="SENSORS" ti={sensors ? `${onlineSet(sensors).size} OF 13 SENDING` : ''} className="grow"

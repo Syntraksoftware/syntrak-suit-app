@@ -35,6 +35,13 @@ export const Row = ({ k, children, tone, ...rest }) => (
   <div className="kv" {...rest}><span>{k}</span><b className={tone}>{children ?? '·'}</b></div>
 );
 
+export const LOW_BATTERY = 20;
+/** The volts beside the percent: they can be checked with a multimeter, the percent is read off a typical curve. */
+export const BatteryVolts = ({ dev }) => {
+  const low = dev?.battery != null && dev.battery < LOW_BATTERY;
+  return <Row k="Battery voltage" tone={low ? 'bad' : undefined}>{dev?.battery_v ? `${dev.battery_v.toFixed(2)} V${low ? ', charge now' : ''}` : null}</Row>;
+};
+
 /** The page has nothing to show yet: one line on why, one way forward. */
 export const Empty = ({ glyph, title, children, action }) => (
   <div className="blank"><span className="ic">{glyph}</span><b>{title}</b><small>{children}</small>{action}</div>

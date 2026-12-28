@@ -10,14 +10,13 @@ import { notMeasured } from '../stage/proxy.js';
 import { NAMES } from '../sensors.js';
 import { isHubOs } from '../hubos.js';
 import { CalStrip, PoseFigure } from './Calibrate.jsx';
-import { Fig, Tag, Seg, Big, Row, Empty, onlineSet } from '../ui.jsx';
+import { Fig, Tag, Seg, Big, Row, Empty, onlineSet, LOW_BATTERY, BatteryVolts } from '../ui.jsx';
 
 const VIEWS = [['front', 'Front'], ['side', 'Side'], ['top', 'Top'], ['free', 'Free'], ['split', 'Front + Side']];
 const SHOWS = [['skin', 'Skier'], ['bones', 'Skeleton'], ['both', 'Both']];
 const deg = (v) => (v == null ? null : `${Math.round(v)}°`);
 const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const unit = (u) => <small className="u">{u}</small>;
-const LOW_BATTERY = 20;
 const typing = (e) => e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
 
 /** What's wrong before a recording starts: legs missing and a flat battery are found after, not before. */
@@ -132,10 +131,11 @@ export default function Live({ active = true }) {
             </Fig>
             <Fig no="SUIT" ti={dev ? 'GEN1' : ''}>
               <div className="tiles">
-                <Big label="BATTERY" value={dev?.battery} unit="%" tone={dev?.battery < 20 ? 'bad' : undefined} />
+                <Big label="BATTERY" value={dev?.battery} unit="%" tone={dev?.battery < LOW_BATTERY ? 'bad' : undefined} />
                 <Big label="ONLINE" value={sensors ? online.size : null} unit="/13" tone={off ? 'warn' : undefined} />
               </div>
               <hr className="rule" />
+              <BatteryVolts dev={dev} />
               <Row k="Firmware">{dev?.fw}</Row>
               <Row k="Recording" tone={rec ? 'warn' : 'k'}>{rec ? 'on' : 'off'}</Row>
             </Fig>

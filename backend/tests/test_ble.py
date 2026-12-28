@@ -32,6 +32,18 @@ def test_old_firmware_packet_has_no_frame_cnt(qapp):
     assert got and "frame_cnt" not in got[0]
 
 
+def test_battery_volts_only_from_a_watch_that_sends_them(qapp):
+    from backend.ble.manager import BleManager
+    m, got = BleManager(), []
+    m.sig_device_info.connect(lambda *a: got.append(a[3:]))
+    old = b"HW".ljust(32, b"\0") + b"hub-os 81d337f".ljust(32, b"\0") + b"Suit".ljust(64, b"\0") + bytes([0, 0, 1])
+    new = old[:-3] + bytes([83, 0, 1]) + (3912).to_bytes(2, "little")
+    for payload in (old, new):
+        pkt = bytes([0x00]) + (136).to_bytes(2, "little") + payload      # the old one says 136 too, and sends 134
+        m._on_notify_real(None, bytes([0x03]) + len(pkt).to_bytes(2, "little") + bytes(2) + pkt)
+    assert got == [(0, 0), (83, 3912)]
+
+
 def test_commands_never_overlap_on_the_link(qapp):
     """bleak on a Mac keeps one pending write per characteristic: a second one before the first ends loses it."""
     import asyncio

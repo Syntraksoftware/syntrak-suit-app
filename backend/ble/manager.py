@@ -22,7 +22,7 @@ class BleManager(QObject):
     sig_connected = pyqtSignal(str)
     sig_disconnected = pyqtSignal()   # 新增：断开通知UI刷新图标
     sig_imu_data = pyqtSignal(dict)
-    sig_device_info = pyqtSignal(str, str, str, int) # 参数：hw_ver, sw_ver, dev_name, build_time
+    sig_device_info = pyqtSignal(str, str, str, int, int)  # hardware, firmware, name, battery %, battery mV (0: the watch does not say)
     sig_file_resp = pyqtSignal(bytes)  # 文件列表应答payload
     sig_file_remark = pyqtSignal(bytes)  # 文件备注应答payload
     sig_file_chunk = pyqtSignal(bytes)  # 文件分块数据payload
@@ -217,7 +217,7 @@ class BleManager(QObject):
                 hw_ver = hw_ver_bytes.split(b'\x00')[0].decode("utf‑8", "ignore")
                 sw_ver = sw_ver_bytes.split(b'\x00')[0].decode("utf‑8", "ignore")
                 dev_name = dev_name_bytes.split(b'\x00')[0].decode("utf‑8", "ignore")
-                self.sig_device_info.emit(hw_ver, sw_ver, dev_name, batLevel)
+                self.sig_device_info.emit(hw_ver, sw_ver, dev_name, batLevel, int.from_bytes(full_pkt[offset + 1:offset + 3], "little"))
                 self.sig_recording_state.emit(is_recording)
             elif pkg_type == 0x01:
                 # PKG_TYPE_ANGLE 相对转角包（169字节payload）

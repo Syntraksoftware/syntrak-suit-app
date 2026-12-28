@@ -241,9 +241,9 @@ class Hub:
         """Try again after giving up: a fresh round of attempts for the same suit."""
         self.lost = {**self.lost, "attempt": 0, "gave_up": False}
 
-    def set_device(self, hw: str, fw: str, name: str, battery: int):
-        self._device = {"hw": hw, "fw": fw, "name": name, 
-                        "battery": None if battery <= 0 and "hub-os" in fw else min(100, max(0, battery))}   # hub-os can't measure it yet: 0
+    def set_device(self, hw: str, fw: str, name: str, battery: int, battery_mv: int = 0):
+        self._device = {"hw": hw, "fw": fw, "name": name, "battery_v": battery_mv / 1000 or None,
+                        "battery": None if not battery_mv and "hub-os" in fw else min(100, max(0, battery))}   # no volts from hub-os: not measured
 
     def set_recording(self, on: bool):
         self._recording = bool(on)
