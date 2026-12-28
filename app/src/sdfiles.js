@@ -29,7 +29,8 @@ export function fmtBytes(n) {
   return n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${(n / 1024).toFixed(1)} KB`;
 }
 
-const pct = (t) => Math.round((100 * t.received) / t.total);
+/** How much of the whole recording is here; null when not known yet. */
+export const pctOf = (t) => (t.done == null ? null : Math.round(100 * t.done));
 
 /** 45 → '45 s left', 130 → '3 min left' */
 export const leftText = (s) => (s < 90 ? `${Math.max(1, s)} s left` : `${Math.ceil(s / 60)} min left`);
@@ -38,7 +39,7 @@ export const leftText = (s) => (s < 90 ? `${Math.max(1, s)} s left` : `${Math.ce
 export function taskText(t) {
   const file = t.file && t.files > 1 ? ` · file ${t.file} of ${t.files}` : '';
   if (t.status === 'completed') return t.total ? `Saved · ${fmtBytes(t.total)}` : 'Saved';
-  if (t.status === 'failed') return `${t.error ? `Failed · ${t.error}` : t.received ? `Failed at ${pct(t)}%` : 'Failed · the suit sent nothing'}${file}`;
+  if (t.status === 'failed') return `${t.error ? `Failed · ${t.error}` : t.done ? `Failed at ${pctOf(t)}%` : 'Failed · the suit sent nothing'}${file}`;
   if (t.status === 'paused') return (t.total ? `Paused · ${fmtBytes(t.received)} of ${fmtBytes(t.total)}` : 'Paused') + file;
   if (t.status === 'pending') return 'Waiting its turn';
   if (!t.total) return 'Waiting for the suit…';

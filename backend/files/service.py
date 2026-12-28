@@ -37,6 +37,7 @@ class Save:
         self.remote, self.names, self.via = remote, names, via
         self.tasks = []                             # Bluetooth: one DownloadTask per file
         self.optional = set()                       # Bluetooth: remote paths that may not be on the card
+        self.big = set()                            # Bluetooth: its files that count for progress, here already or not
         self.status, self.error = S.PENDING, None   # USB: set as it goes; Bluetooth: status is worked out from the tasks
         self.received = self.total = 0              # USB: of the whole recording
         self.started = None
@@ -178,7 +179,10 @@ class Files:
         loop = asyncio.get_running_loop()
 
         def files(card, folder, stem):
-            return [(f"{folder}/{n}", size) for n, is_dir, size in card.ls(folder) if not is_dir and stem_of(n) == stem]
+            try:
+                return [(f"{folder}/{n}", size) for n, is_dir, size in card.ls(folder) if not is_dir and stem_of(n) == stem]
+            except FileNotFoundError:
+                return []
 
         def copy(card, todo):
             for remote, size in todo:
@@ -187,7 +191,7 @@ class Files:
                 before = s.received
                 if not (os.path.exists(local) and os.path.getsize(local) == size):
                     def progress(n):
-                        s.received = before + n
+                        s.received = max(s.received, before + n)    # a damaged file is sent again from its start
                         self._progress(lambda: loop.call_soon_threadsafe(self.on_change))
                     card.get(remote, local, progress)
                 s.received = before + size
@@ -197,12 +201,12 @@ class Files:
             todo = files(card, folder, stem)
             if not todo:
                 raise FileNotFoundError("The recording is no longer on the card")
+            des = [f for f in todo if f[0].endswith(".des")]
+            copy(card, des)                             # first: it names the calibration, so the total is whole from the start
+            todo += [f for name in self._calibrations(s.remote)
+                     for f in files(card, f"{ROOT}/CAL", os.path.basename(name))]
             s.total = sum(size for _, size in todo)
-            copy(card, todo)
-            cal = [f for name in self._calibrations(s.remote)
-                   for f in files(card, f"{ROOT}/CAL", os.path.basename(name))]
-            s.total += sum(size for _, size in cal)
-            copy(card, cal)
+            copy(card, [f for f in todo if f not in des])
 
         try:
             await self._over_usb(work)
@@ -231,6 +235,8 @@ class Files:
 
     def _add(self, s: Save, remote: str):
         """Queue one file of a recording, unless it is here already."""
+        if not remote.endswith(UNLISTED):
+            s.big.add(remote)
         if os.path.exists(os.path.join(self._local(remote), os.path.basename(remote))):
             return
         if any(t.remote_path == remote for t in s.tasks):
@@ -241,8 +247,9 @@ class Files:
 
     def _after_task(self, s: Save, task):
         """A file ended: once the .des is here, its calibration follows."""
-        if task and task.status == S.FAILED and task is self._missing:
+        if task and task.status == S.FAILED and task is self._missing and task in s.tasks:     # not a save this one replaced
             s.tasks.remove(task)                        # this recording has none
+            s.big.discard(task.remote_path)
         if task is None or task.status == S.COMPLETED and task.remote_path.endswith(".des"):
             for name in self._calibrations(s.remote) if self.hub_os() else []:
                 for ext in (".des", ".cal", ".raw"):
@@ -355,12 +362,13 @@ class Files:
 
     def downloads(self) -> dict:
         """One task per recording. received / total: USB, the whole recording; Bluetooth, the file under way (file k of n),
-        as the hub gives a file's size only once it starts. left_s: at the speed so far."""
+        as the hub gives a file's size only once it starts. done: 0 to 1, always of the whole recording; over Bluetooth its
+        big files count the same each (.des and .cal are a few hundred bytes). left_s: at the speed so far."""
         return {"type": "downloads", "dir": self.download_dir, "usb": self.usb, "tasks": [self._row(s) for s in self._saves]}
 
     def _row(self, s: Save) -> dict:
         status, received, total, file, files = self._status(s), s.received, s.total, None, None
-        since, had = s.started, 0
+        since, had, done = s.started, 0, received / total if total else None
         if s.via == "bluetooth":
             now = next((t for x in (S.DOWNLOADING, S.PAUSED, S.FAILED) for t in s.tasks if t.status == x), None)
             files = len(s.tasks)
@@ -369,7 +377,9 @@ class Files:
                 received, total, since, had = now.received_size, now.total_size, now.started, now.had
             else:
                 received = total = sum(t.total_size for t in s.tasks)
+            to_go = sum(1 - t.received_size / (t.total_size or 1) for t in s.tasks if t.remote_path in s.big)
+            done = 1 - to_go / len(s.big) if s.big else None
         took = time.monotonic() - since if since else 0
         left = (total - received) * took / (received - had) if status == S.DOWNLOADING and took > 1 and received > had else None
         return {"remote": s.remote, "status": status, "via": s.via, "received": received, "total": total,
-                "file": file, "files": files, "left_s": left and round(left), "error": s.error}
+                "done": done, "file": file, "files": files, "left_s": left and round(left), "error": s.error}

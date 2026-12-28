@@ -90,10 +90,11 @@ def files(watch, tmp_path, sent=None):
 
 @pytest.mark.parametrize("hexed", (False, True), ids=("bytes", "hex: hub-os 9db569c and older"))
 def test_a_whole_recording_over_the_cable(qapp, tmp_path, hexed):
-    watch = Watch(damage=1, hexed=hexed)
+    watch, seen = Watch(damage=1, hexed=hexed), []
 
     async def main():
         f, got = files(watch, tmp_path), []
+        f._progress = lambda tell: seen.append(f.downloads()["tasks"][0])        # every step, not five a second
         f.on_listed = got.append
         f.list_dir(f"{ROOT}/20261222")
         await until(lambda: got)
@@ -105,6 +106,8 @@ def test_a_whole_recording_over_the_cable(qapp, tmp_path, hexed):
         return f.downloads()
     d = asyncio.run(main())
     assert d["usb"] and d["tasks"][0]["status"] == "completed" and d["tasks"][0]["received"] == d["tasks"][0]["total"]
+    done = [t["done"] for t in seen if t["total"]]
+    assert done == sorted(done) and len({t["total"] for t in seen if t["total"]}) == 1      # damaged file, calibration: no step back
     assert (tmp_path / "20261222" / "143329.raw").read_bytes() == RAW           # asked again after the damaged one
     assert {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()} == {
         "20261222/143329.raw", "20261222/143329.imu", "20261222/143329.des", "CAL/20261222_143237.cal"}

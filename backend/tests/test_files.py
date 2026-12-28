@@ -225,6 +225,34 @@ def test_bluetooth_save_brings_the_unlisted_files_and_the_calibration(qapp, tmp_
     assert t["status"] == "completed" and t["total"] == sum(map(len, card.values()))
 
 
+def test_bluetooth_progress_is_of_the_whole_recording_and_never_goes_back(qapp, tmp_path):
+    """It was of the file under way: 80% of the .bvh, another tab for a minute, 40% of the .imu."""
+    card = {f"{DAY}/143329.des": b"Calibration: CAL/20261222_143237\n", f"{DAY}/143329.bvh": b"B" * 10,
+            f"{DAY}/143329.imu": b"I" * 20, f"{DAY}/143329.raw": b"R" * 10, f"{CAL}/20261222_143237.raw": b"C" * 10}
+    sent, seen, paused = [], [], False
+    f = Files(send=sent.append, download_dir=str(tmp_path))
+    f.hub_os = lambda: True
+    listing(f, DAY, "143329.bvh", "143329.imu", "143329.raw")
+    f.save(f"{DAY}/143329")
+    while sent:                                                         # the watch: every file in two halves
+        pkt = sent.pop(0)
+        path, data, at = asked(pkt), card.get(asked(pkt)), int.from_bytes(pkt[-4:], "little")
+        if data is None:
+            f.on_refused(0x05, 5)
+            continue
+        for off in range(at, len(data), len(data) // 2):
+            f.on_chunk(chunk(len(data), off, data[off:off + len(data) // 2]))
+            seen.append(f.downloads()["tasks"][0]["done"])
+            if path.endswith(".imu") and not paused:                    # carrying on keeps what was done
+                paused = True
+                f.pause(f"{DAY}/143329")
+                f.save(f"{DAY}/143329")
+                seen.append(f.downloads()["tasks"][0]["done"])
+                break
+    assert seen == sorted(seen) and seen[-1] == 1
+    assert {0.125, 0.25, 0.375, 0.5, 0.75} <= set(seen)                 # four big files, a quarter each
+
+
 def test_a_missing_listed_file_and_a_busy_hub_do_fail_the_save(qapp, tmp_path):
     f = Files(send=lambda p: None, download_dir=str(tmp_path))
     listing(f, DAY, "1.raw")

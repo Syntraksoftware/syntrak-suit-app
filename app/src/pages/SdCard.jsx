@@ -6,20 +6,19 @@ import { useSuit, send } from '../useSuit.js';
 import { go } from '../shell/useRoute.js';
 import { isHubOs } from '../hubos.js';
 import { Fig, Tag, Row, Empty } from '../ui.jsx';
-import { folderInfo, sortFolders, sortRecs, recLabel, isSaved, fmtBytes, taskText, taskFor } from '../sdfiles.js';
+import { folderInfo, sortFolders, sortRecs, recLabel, isSaved, fmtBytes, pctOf, taskText, taskFor } from '../sdfiles.js';
 
 export const ROOT = '/sdcard/Syntrak_records';
 const REMARK_MAX = 200;
 const CLOSING_MS = 1500;       // after a stop the suit is still closing its files
 const isDir = (item) => item.type === 'dir';
 const save = (path) => send({ cmd: 'save', path });
-const pctOf = (t) => (t.total ? Math.round((100 * t.received) / t.total) : null);
 
 /** The right end of a recording's row: what to do next, or how far it is. */
 function State({ item, path, t, can }) {
   const label = recLabel(item.name);
   if (isSaved(item, t)) return <span className="tstate completed">✓ saved</span>;
-  if (t && ['downloading', 'pending'].includes(t.status)) return <span className="tstate downloading">{t.status === 'pending' ? 'queued' : t.total ? `${pctOf(t)}%` : '…'}</span>;
+  if (t && ['downloading', 'pending'].includes(t.status)) return <span className="tstate downloading">{t.status === 'pending' ? 'queued' : pctOf(t) == null ? '…' : `${pctOf(t)}%`}</span>;
   return (
     <>
       {t && <span className={`tstate ${t.status}`}>{t.status}</span>}
