@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSuit } from '../useSuit.js';
 import { go } from '../shell/useRoute.js';
 import { createSuitFigure } from '../stage/suitFigure.js';
-import { NAMES, stateOf, layoutLabels, showAngle, LABEL_W } from '../sensors.js';
+import { NAMES, stateOf, restartText, layoutLabels, showAngle, LABEL_W } from '../sensors.js';
 import { Fig, Tag, Row, Big, onlineSet } from '../ui.jsx';
 
 const STATE_TEXT = { live: (s) => `sending · ${Math.round(s.rate)}/s`, stale: (s) => `slow · ${s.rate.toFixed(1)}/s`, off: () => 'off · strap it on' };
@@ -31,10 +31,10 @@ function SuitFigure({ states, entries, picked, onPick }) {
         })}
       </svg>
       {labels.map((l) => {
-        const st = states[l.sid] ?? 'off';
+        const st = states[l.sid] ?? 'off', say = STATE_TEXT[st](entries[l.sid] ?? { rate: 0 }), again = entries[l.sid]?.restarts;
         return (
           <button type="button" key={l.sid} className={`slab ${st}${l.sid === picked ? ' sel' : ''}`} style={{ left: l.x, top: l.y }} onClick={() => onPick(l.sid)}>
-            <b>{`S${l.sid}  ${NAMES[l.sid]}`}</b><span>{STATE_TEXT[st](entries[l.sid] ?? { rate: 0 })}</span>
+            <b>{`S${l.sid}  ${NAMES[l.sid]}`}</b><span className={again ? 'again' : undefined}>{again ? `${say.split(' · ')[0]} · restarted ${again}×` : say}</span>
           </button>
         );
       })}
@@ -64,6 +64,7 @@ export default function Sensors({ params }) {
               {AX.map((a, i) => <Big key={a} data-ax={a} label={a} value={ang ? `${showAngle(ang[i]).toFixed(1)}°` : null} />)}
             </div>
             <Row k="State">{on ? (sel?.online ? `${sel.still ? 'still' : 'moving'} · ${Math.round(sel.rate)}/s` : 'off') : null}</Row>
+            <Row k="Restarted" tone={on && sel?.restarts ? 'warn' : undefined}>{on && sel ? restartText(sel) ?? 'no' : null}</Row>
             <Row k="Status byte">{on && sel?.online ? `0x${sel.status.toString(16).padStart(2, '0')}` : null}</Row>
           </Fig>
         </div>

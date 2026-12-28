@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stateOf, layoutLabels, MOUNT, NAMES, LABEL_GAP } from './sensors.js';
+import { stateOf, restartText, layoutLabels, MOUNT, NAMES, LABEL_GAP } from './sensors.js';
 
 describe('sensors', () => {
   it('state from the backend sensor entry', () => {
@@ -7,6 +7,13 @@ describe('sensors', () => {
     expect(stateOf({ online: true, rate: 2 })).toBe('stale');
     expect(stateOf({ online: false, rate: 0 })).toBe('off');
     expect(stateOf(undefined)).toBe('off');
+  });
+
+  it('says how often a sensor restarted and when', () => {
+    const at = new Date(2026, 11, 28, 14, 49, 2) / 1000;
+    expect(restartText({ restarts: 3, restarted_at: at })).toBe('3 times, last 14:49:02');
+    expect(restartText({ restarts: 1, restarted_at: at })).toBe('once, at 14:49:02');
+    expect([restartText({ restarts: 0, restarted_at: null }), restartText(undefined)]).toEqual([null, null]);
   });
 
   it('every sensor has a mount on the rig and a name', () => {

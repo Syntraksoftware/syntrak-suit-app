@@ -31,6 +31,16 @@ describe('Sensors', () => {
     expect(screen.getByText('Open in Graphs ›')).toBeTruthy();
   });
 
+  it('a sensor that restarted says so, with the count and the time of the last one', async () => {
+    const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
+    const row = () => [...container.querySelectorAll('.kv')].find((r) => r.firstChild.textContent === 'Restarted').lastChild.textContent;
+    await act(async () => __setStore(on));
+    expect(row()).toBe('no');
+    const again = { ...sensorsMsg.sensors[10], restarts: 3, restarted_at: new Date(2026, 11, 28, 14, 49, 2) / 1000 };
+    await act(async () => __setStore({ ...on, sensors: { ...sensorsMsg, sensors: { ...sensorsMsg.sensors, 10: again } } }));
+    expect(row()).toBe('3 times, last 14:49:02');
+  });
+
   it('not connected: figures and rows read ·', async () => {
     const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));

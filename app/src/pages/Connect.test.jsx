@@ -112,6 +112,9 @@ describe('Connect', () => {
     expect(container.querySelector('[data-sid="8"]').textContent).toBe('S8 L shoulderslow');
     expect(container.querySelector('[data-sid="1"]').textContent).toBe('S1 Waistsending');
     expect(screen.getByText('12 OF 13 SENDING')).toBeTruthy();
+    sensors.sensors[8] = { online: true, rate: 2, restarts: 3, restarted_at: new Date(2026, 11, 28, 14, 49, 2) / 1000 };
+    await act(async () => __setStore({ ...on, sensors: { ...sensors } }));
+    expect(container.querySelector('[data-sid="8"]').textContent).toBe('S8 L shoulderslow · restarted 3 times, last 14:49:02');
     fireEvent.click(screen.getByRole('button', { name: 'Open Sensors ›' }));
     expect(go).toHaveBeenCalledWith('sensors');
   });

@@ -109,7 +109,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .leaders path { fill: none; stroke: rgba(19, 24, 64, 0.25); }
 .slab { position: absolute; width: 136px; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; transform: translateY(-50%); text-align: left; display: block; }
 .slab b { display: block; font-size: 12.5px; font-weight: 600; } .slab span { font-size: 11px; color: var(--muted); }
-.slab.stale span { color: var(--warn); } .slab.off b, .slab.off span { color: var(--faint); }
+.slab.stale span { color: var(--warn); } .slab.off b, .slab.off span { color: var(--faint); } .slab span.again { color: var(--warn); }
 .slab:hover { border-color: var(--ink); background: var(--panel); } .slab.sel { border-color: var(--est); box-shadow: 0 0 0 1px var(--est); }
 .tiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .sens-side .tiles3 { margin: 0 0 12px; }   /* the side column: tiles first, rows under */
@@ -127,7 +127,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .posefig { position: absolute; inset: 0; }
 .posefig canvas { display: block; width: 100%; height: 100%; }
 .srow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 12.5px; }
-.srow em { font-style: normal; color: var(--faint); font-size: 11.5px; } .srow.off { color: var(--faint); }
+.srow em { font-style: normal; color: var(--faint); font-size: 11.5px; text-align: right; } .srow em.warn { color: var(--warn); } .srow > span { flex: none; } .srow.off { color: var(--faint); }
 .sd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 7px; }
 .sd.off { background: var(--line-strong); }
 .fig > .ff .read { margin-left: auto; font-weight: 600; }
