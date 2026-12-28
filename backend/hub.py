@@ -7,6 +7,7 @@ state   on change: scanning, found suits, connection, suit info, recording
 log     one per log line, with a source the Log tab filters on
 cmd_result  hub-os: the hub's answer to every command; a refusal also comes as a log line and a notice
 cal     hub-os: 5 Hz while the hub calibrates or shows the result; {"type": "cal", "gone": True} once it stops
+pod_rate  hub-os, 1 Hz: how often each pod reaches the watch over CAN (the rates in sensors are Bluetooth, watch to app)
 live_pose  20 Hz: our own raw-to-BVH chain on the pods' raw quaternions (backend/live.py)
 """
 import re
@@ -90,6 +91,7 @@ class Hub:
         self._win_start = None
         self._frame_at_start = None
         self._cal_at = None                         # monotonic time of the last CAL_STATUS
+        self._pod_counts = None                     # the last POD_RATE
         self._unsupported_told: set[int] = set()    # commands this hub refused as unsupported, said once
         self.live = Live()                          # a new suit, or the same one back: calibrate again
 
@@ -164,6 +166,16 @@ class Hub:
         self.live.on_cal(step, ms_left, [r["result"] for r in results], self._cal_at)   # the watch's calibration, ours too
         return {"type": "cal", "step": step, "ms_left": ms_left, "online": ids(online), "moving": ids(moving),
                 "squats": squats, "results": results}
+
+    def on_pod_rate(self, p: bytes) -> dict | None:
+        """The watch's counts since power on, less the last ones: Hz per pod. None for the first packet."""
+        now, last = struct.unpack_from("<I26H", p), self._pod_counts
+        self._pod_counts = now
+        ms = now[0] - last[0] if last else 0
+        if not 0 < ms < 300_000:        # the watch restarted, or so long ago that a u16 count may have wrapped twice
+            return None
+        hz = [round(((b - a) & 0xFFFF) * 1000 / ms, 1) for a, b in zip(last[1:], now[1:])]
+        return {"type": "pod_rate", "pods": {str(i + 1): {"hz": hz[i], "raw": hz[i + 13]} for i in range(SENSOR_ID_MAX)}}
 
     def cal_gone(self, now: float) -> dict | None:
         """Once, when CAL_STATUS stops: the hub is back to Ready (or recording)."""

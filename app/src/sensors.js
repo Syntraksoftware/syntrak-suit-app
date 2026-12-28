@@ -43,6 +43,11 @@ export function restartText(s) {
   return s.restarts === 1 ? `once, at ${at}` : `${s.restarts} times, last ${at}`;
 }
 
+/** A pod answers the watch's 60 Hz sync; while it also sends gyro and accelerometer (recording) it drops to 20 (hub-os can_link.h). */
+export const wantHz = (p) => (p.raw > 0 ? 20 : 60);
+/** off / warn / ok: under 90 % of what it should send is a weak connection. */
+export const linkTone = (p) => (!p?.hz ? 'off' : p.hz < 0.9 * wantHz(p) ? 'warn' : 'ok');
+
 /** Two columns, the figure facing the viewer: the wearer's right side on the left, sorted by height, min LABEL_GAP apart. */
 export function layoutLabels(points, width) {
   const out = [];

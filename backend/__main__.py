@@ -85,6 +85,7 @@ def wire(ble, hub, server, files):
             server.broadcast(m)
     ble.sig_cmd_result.connect(g(on_result, "command result"))
     ble.sig_cal_status.connect(g(lambda p: server.broadcast(hub.on_cal_status(p)), "calibration"))
+    ble.sig_pod_rate.connect(g(lambda p: (m := hub.on_pod_rate(p)) and server.broadcast(m), "pod rate"))
     files.on_change = g(lambda: server.broadcast(files.downloads()), "downloads")
     files.on_listed = g(server.broadcast, "file list")
     files.on_problem = g(report, "files")
