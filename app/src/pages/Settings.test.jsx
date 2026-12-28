@@ -40,6 +40,17 @@ describe('Settings', () => {
     expect(send).toHaveBeenCalledWith({ cmd: 'set_download_dir', path: '~/Desktop/runs' });
   });
 
+  it('our solver: where it runs from, what is wrong, and the folder goes to the backend', async () => {
+    render(<Settings />);
+    await act(async () => __setStore({ ...initial(), up: true, solves: { folder: '', takes: '/x/bvhdownload-takes', problem: 'The solver is not set up', recs: [] } }));
+    expect(screen.getByText('Not set up')).toBeTruthy();
+    expect(screen.getByText('/x/bvhdownload-takes')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('The solver is not set up');
+    fireEvent.change(screen.getByPlaceholderText('The syntrak-motion folder on this Mac'), { target: { value: '~/motion' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use this solver' }));
+    expect(send).toHaveBeenCalledWith({ cmd: 'set_solver_dir', path: '~/motion' });
+  });
+
   it('lists the keyboard shortcuts the app actually listens for', async () => {
     render(<Settings />);
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));

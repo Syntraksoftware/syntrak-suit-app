@@ -6,7 +6,7 @@ const BURST_S = 0.010;
 
 export const initial = () => ({
   up: false, state: null, sensors: null, pose: null, livePose: null, log: [], history: {},
-  files: {}, remark: null, downloads: null, notices: [],
+  files: {}, remark: null, downloads: null, solves: null, notices: [],
   logSessions: null, logHistory: null,        // saved logs (backend/logbook.py): the list · the one last asked for
   cal: null, calDone: null,                   // hub-os: the live CAL_STATUS (null when the hub stops sending) · the last result it showed
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
@@ -82,6 +82,16 @@ export function reduce(s, m) {
         if (before.find((b) => b.remote === t.remote)?.status === t.status) return;
         if (t.status === 'completed') next = notify(next, 'ok', `Saved ${fileName(t.remote)}`);
         if (t.status === 'failed') next = notify(next, 'bad', `Couldn't save ${fileName(t.remote)}${t.error ? `: ${t.error}` : ''}`);
+      });
+      return next;
+    }
+    case 'solves': {
+      // every saved recording and how its solve went (backend/files/solver.py)
+      let next = { ...s, solves: m };
+      if (s.solves) m.recs.forEach((r) => {
+        if (s.solves.recs.find((b) => b.rec === r.rec)?.status !== 'solving') return;
+        if (r.status === 'solved') next = notify(next, 'ok', `Solved ${fileName(r.rec)}: ${r.light} light`);
+        if (r.status === 'failed') next = notify(next, 'bad', `Couldn't solve ${fileName(r.rec)}: ${r.error}`);
       });
       return next;
     }

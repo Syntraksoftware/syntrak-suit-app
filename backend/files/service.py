@@ -30,6 +30,11 @@ def stem_of(name: str) -> str:
     return name.rsplit(".", 1)[0]
 
 
+def show_file(path: str):
+    """In Finder (Explorer on Windows)."""
+    subprocess.Popen(["explorer", f"/select,{path}"] if sys.platform == "win32" else ["open", "-R", path])
+
+
 class Save:
     """One recording on its way to the Mac."""
 
@@ -51,6 +56,7 @@ class Files:
         self.on_listed = lambda msg: None # a listing that came over USB
         self.on_problem = lambda text: None
         self.on_dir = lambda path: None   # the download folder was changed
+        self.on_saved = lambda path: None # a whole recording is here
         self.hub_os = lambda: False
         self.recording = lambda: False
         self._find_port = find_port
@@ -134,10 +140,10 @@ class Files:
         self.on_change()
 
     def reveal(self, path: str):
-        """Show a saved recording in Finder (Explorer on Windows)."""
+        """Show a saved recording in Finder."""
         folder, stem = self._local(path), os.path.basename(path)
         first = next((os.path.join(folder, n) for n in sorted(os.listdir(folder)) if stem_of(n) == stem), folder)
-        subprocess.Popen(["explorer", f"/select,{first}"] if sys.platform == "win32" else ["open", "-R", first])
+        show_file(first)
 
     def _local(self, path: str) -> str:
         """The Mac folder of a file or recording on the card."""
@@ -211,6 +217,7 @@ class Files:
         try:
             await self._over_usb(work)
             s.status = S.COMPLETED
+            self.on_saved(s.remote)
         except Exception as e:  # noqa: BLE001  the row must end as failed, whatever went wrong
             s.status, s.error = S.FAILED, str(e) or type(e).__name__
             self.on_problem(f"Saving {stem} failed: {s.error}")
@@ -256,6 +263,8 @@ class Files:
                     remote = f"{ROOT}/{name}{ext}"
                     s.optional.add(remote)
                     self._add(s, remote)
+        if self._status(s) == S.COMPLETED:
+            self.on_saved(s.remote)
         self.on_change()
 
     def _status(self, s: Save) -> str:

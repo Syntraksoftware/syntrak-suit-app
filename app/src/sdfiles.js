@@ -46,5 +46,14 @@ export function taskText(t) {
   return `${fmtBytes(t.received)} of ${fmtBytes(t.total)}${file}${t.left_s ? ` · ${leftText(t.left_s)}` : ''}`;
 }
 
+/** One line for how a saved recording's solve went (backend/files/solver.py). */
+export function solveText(r) {
+  if (r.status === 'solving') return 'Solving…';
+  if (r.status === 'queued') return 'Waiting to be solved';
+  if (r.status === 'failed') return `Not solved · ${r.error}`;
+  if (r.status === 'unsolved') return 'Not solved yet';
+  return `Solved ${r.solution === 'pod' ? "from the pods' own angles, no raw data" : 'from the raw data'} · ${r.solution}`;
+}
+
 /** The save of a recording, by its path on the card. */
 export const taskFor = (tasks, remote) => [...(tasks ?? [])].reverse().find((t) => t.remote === remote);
