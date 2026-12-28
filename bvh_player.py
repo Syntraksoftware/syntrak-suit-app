@@ -3,6 +3,7 @@ BVH文件解析和播放器
 支持解析BVH文件的关节层级和运动数据，提供逐帧播放接口
 """
 import numpy as np
+import log_util
 from PyQt6.QtGui import QQuaternion, QVector3D
 
 
@@ -181,7 +182,7 @@ class BVHPlayer:
                 in_end_site = True
             elif line.startswith('OFFSET'):
                 parts = line.split()
-                if parent_stack:
+                if parent_stack and not in_end_site:  # End Site的OFFSET不属于父关节（hub-os脚跟后的脚尖）
                     parent_stack[-1].offset = QVector3D(
                         float(parts[1]), float(parts[2]), float(parts[3])
                     )
@@ -469,7 +470,7 @@ class BVHPlayer:
         if not hasattr(self, '_retarget_debug_count'):
             self._retarget_debug_count = 0
         self._retarget_debug_count += 1
-        if self._retarget_debug_count % 60 == 0:
+        if log_util.DEBUG_LOG and self._retarget_debug_count % 60 == 0:
             print(f'[Retarget Debug] frame={frame_idx}, keys={sorted(result.keys())}, sample={list(result.items())[:3]}')
         return result
 

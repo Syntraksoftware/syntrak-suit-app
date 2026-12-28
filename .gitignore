@@ -25,6 +25,11 @@ Thumbs.db
 logs/
 
 # Build
+release/
+app/src-tauri/backend/
 build/
 dist/
 *.egg-info/
+
+# brainstorm mockups (local only)
+.superpowers/

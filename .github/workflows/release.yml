@@ -1,0 +1,66 @@
+# A Mac and a Windows build, published here as a pre-release. Two ways to start it:
+#   git tag v0.2.0 && git push origin v0.2.0      from any branch
+#   Actions, release, Run workflow, 0.2.0         once this file is on main
+# That is all it asks for: no version bump, changelog, draft or signing key. Same version again: the files are replaced.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Three numbers, like 0.2.0
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+      - run: python -m pytest -q
+      - run: npm ci
+        working-directory: app
+      - run: python packaging/build.py "$VERSION"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() }} # one system failing does not hold the other back
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="v${VERSION#v}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Syntrak Suit $tag" --notes "Mac (Apple silicon): the .dmg. Windows: the setup .exe. Neither is signed: on a Mac, open it once, then allow it in System Settings, Privacy & Security; on Windows, More info, Run anyway."
+          gh release upload "$tag" files/* --clobber
