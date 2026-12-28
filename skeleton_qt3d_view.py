@@ -56,7 +56,7 @@ DEFAULT_AVATAR = 'skier_pro'
 # 打印在所有 log（angle_log.txt / console）行首，用于与固件 FW_BUILD_TAG、BLE frame_cnt 对齐，
 # 避免"log 与代码版本不对应"。
 # 本次=手臂方向修正: BLE实时手臂(Shoulder/UpperArm/ForeArm)pitch(x)+roll(z)取负, 修正手往上显示往下+拧转反; 仅非virdyn路径
-HOST_BUILD_TAG = "HOST20261106_2045"
+HOST_BUILD_TAG = "HOST20261109_1430"
 
 # 各个人偶的配色方案：骨骼名 -> (R,G,B)
 AVATAR_COLORS = {
@@ -917,6 +917,13 @@ class Qt3DSkeletonWidget(QWidget):
         self._bvh_retarget = False  # 默认直接映射（我们自己的文件），第三方文件可开启重定向
         self._last_update_time = 0
 
+        # Log播放器（新增）
+        self._log_frames = []  # 解析后的log帧数据
+        self._log_playing = False  # 是否正在播放log
+        self._log_frame_idx = 0  # 当前播放到第几帧
+        self._log_timer = QTimer(self)  # 播放定时器
+        self._log_timer.timeout.connect(self._play_log_frame)
+
     def _setup_framegraph(self):
         """在现有frame graph中添加QRenderStateSet，全局禁用背面剔除"""
         from PyQt6.Qt3DRender import QRenderStateSet as _RSSet, QCullFace as _CF
@@ -1261,6 +1268,112 @@ class Qt3DSkeletonWidget(QWidget):
     def set_bvh_loop(self, loop):
         self._bvh_player.set_loop(loop)
 
+    # ==================== Log播放控制（新增） ====================
+
+    def _load_and_play_log(self):
+        """加载angle_log.txt并开始播放"""
+        import re
+        log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'angle_log.txt')
+        if not os.path.exists(log_path):
+            print(f"[Log播放] 找不到log文件: {log_path}")
+            return
+
+        print(f"[Log播放] 正在读取: {log_path}")
+        frames = []
+
+        with open(log_path, 'r', encoding='latin-1') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+
+                # 匹配FRAME和角度数据在同一行
+                frame_match = re.search(r'\[FRAME (\d+)\]', line)
+                if not frame_match:
+                    continue
+
+                frame_num = int(frame_match.group(1))
+                angles = {}
+
+                # 解析所有传感器角度
+                # 格式: S1腰:108/4/-3 或 S1:108.4/4.2/-3.1
+                sensor_pattern = r'S(\d+)[^:|]*:([-\d.]+)/([-\d.]+)/([-\d.]+)'
+                matches = re.findall(sensor_pattern, line)
+                for match in matches:
+                    sensor_id = int(match[0])
+                    y = float(match[1])
+                    x = float(match[2])
+                    z = float(match[3])
+                    angles[sensor_id] = (y, x, z)
+
+                if angles:
+                    frames.append({
+                        'frame_num': frame_num,
+                        'angles': angles
+                    })
+
+        print(f"[Log播放] 解析到 {len(frames)} 帧")
+        if len(frames) == 0:
+            return
+
+        # 只取最后50帧（避免太长）
+        self._log_frames = frames[-50:]
+        print(f"[Log播放] 使用最后 {len(self._log_frames)} 帧")
+
+        # 过滤掉完全静止的帧，只保留有变化的帧（慢动作播放）
+        filtered_frames = []
+        prev_s6 = None
+        for frame in self._log_frames:
+            if 6 in frame['angles']:
+                s6 = frame['angles'][6]
+                if prev_s6 is None or abs(s6[0] - prev_s6[0]) > 5:  # y轴变化超过5°才保留
+                    filtered_frames.append(frame)
+                prev_s6 = s6
+            else:
+                filtered_frames.append(frame)
+
+        self._log_frames = filtered_frames
+        print(f"[Log播放] 过滤后 {len(self._log_frames)} 帧（只保留S6变化>5°的帧）")
+
+        print(f"[Log播放] 第一帧角度: {self._log_frames[0]['angles']}")
+        print(f"[Log播放] 最后一帧角度: {self._log_frames[-1]['angles']}")
+
+        # 打印S6左小腿的变化
+        print(f"[Log播放] S6左小腿角度变化:")
+        for i, frame in enumerate(self._log_frames):
+            if 6 in frame['angles']:
+                y, x, z = frame['angles'][6]
+                print(f"  帧{i+1}: y={y:.1f}, x={x:.1f}, z={z:.1f}")
+
+        # 开始播放
+        self._log_playing = True
+        self._log_frame_idx = 0
+        self._log_timer.start(1000)  # 每1000ms播放一帧（1fps，慢动作）
+        print(f"[Log播放] 开始播放，共 {len(self._log_frames)} 帧，每帧1秒")
+
+    def _play_log_frame(self):
+        """播放一帧log数据"""
+        if not self._log_playing or self._log_frame_idx >= len(self._log_frames):
+            return
+
+        frame = self._log_frames[self._log_frame_idx]
+        print(f"[Log播放] 第 {self._log_frame_idx+1}/{len(self._log_frames)} 帧: Frame {frame['frame_num']}")
+        print(f"[Log播放] 角度数据: {frame['angles']}")
+
+        # 设置角度（注意：log里的角度已经做过LR交换了，不要再交换！）
+        self._angles.clear()
+        for k, v in frame['angles'].items():
+            self._angles[k] = v
+
+        self._connected = True
+        self._log_frame_idx += 1
+
+    def _stop_log_play(self):
+        """停止播放log"""
+        self._log_playing = False
+        self._log_timer.stop()
+        print("[Log播放] 停止播放")
+
     def get_bvh_info(self):
         """获取BVH文件信息"""
         p = self._bvh_player
@@ -1360,14 +1473,14 @@ class Qt3DSkeletonWidget(QWidget):
                           f"a2={self._angles.get(2)}, a3={self._angles.get(3)}")
                 if 2 in self._angles and 3 in self._angles:
                     y, x, z = average_euler(self._angles[2], self._angles[3])
-                    # x轴取反：前后方向修正
-                    rel_rot = euler_to_quaternion(y, -x, z)
+                    # x轴取反：前后方向修正；z轴取反：左右方向修正（与大腿一致）
+                    rel_rot = euler_to_quaternion(y, -x, -z)
                 elif 2 in self._angles:
                     y, x, z = self._angles[2]
-                    rel_rot = euler_to_quaternion(y, -x, z)
+                    rel_rot = euler_to_quaternion(y, -x, -z)
                 elif 3 in self._angles:
                     y, x, z = self._angles[3]
-                    rel_rot = euler_to_quaternion(y, -x, z)
+                    rel_rot = euler_to_quaternion(y, -x, -z)
                 else:
                     rel_rot = QQuaternion()
             elif bone.name == 'Spine':
@@ -1417,32 +1530,41 @@ class Qt3DSkeletonWidget(QWidget):
                     y, x, z = self._angles[4]
                 else:
                     y, x, z = 0, 0, 0
-                # x轴取反：前后方向修正（向前抬起=正方向）
-                rel_rot = euler_to_quaternion(y, -x, z)
+                # 与小腿一致：四元数层面共轭变换T=Ry(180)
+                q = euler_to_quaternion(y, x, z)
+                _T = QQuaternion.fromAxisAndAngle(QVector3D(0, 1, 0), 180)
+                rel_rot = _T.conjugated() * q * _T
             elif bone.name == 'Thigh_R':
                 # 右大腿：用传感器5（右大腿）
                 if 5 in self._angles:
                     y, x, z = self._angles[5]
                 else:
                     y, x, z = 0, 0, 0
-                # x轴取反：前后方向修正
-                rel_rot = euler_to_quaternion(y, -x, z)
+                # 与小腿一致：四元数层面共轭变换T=Ry(180)
+                q = euler_to_quaternion(y, x, z)
+                _T = QQuaternion.fromAxisAndAngle(QVector3D(0, 1, 0), 180)
+                rel_rot = _T.conjugated() * q * _T
             elif bone.name == 'Shin_L':
                 # 左小腿：用传感器6（左小腿）
                 if 6 in self._angles:
                     y, x, z = self._angles[6]
                 else:
                     y, x, z = 0, 0, 0
-                # 先改回原来的公式，和大腿一样
-                rel_rot = euler_to_quaternion(y, -x, z)
+                # 四元数层面共轭变换：还原q_joint后，用T=Ry(180)做坐标变换
+                # 避免euler层面万向锁的非线性变形
+                q = euler_to_quaternion(y, x, z)
+                _T = QQuaternion.fromAxisAndAngle(QVector3D(0, 1, 0), 180)
+                rel_rot = _T.conjugated() * q * _T
             elif bone.name == 'Shin_R':
                 # 右小腿：用传感器7（右小腿）
                 if 7 in self._angles:
                     y, x, z = self._angles[7]
                 else:
                     y, x, z = 0, 0, 0
-                # x轴取反：前后方向修正
-                rel_rot = euler_to_quaternion(y, -x, z)
+                # 同左小腿：镜像变换
+                q = euler_to_quaternion(y, x, z)
+                _T = QQuaternion.fromAxisAndAngle(QVector3D(0, 1, 0), 180)
+                rel_rot = _T.conjugated() * q * _T
             elif bone.name == 'ForeArm_L':
                 if self._bvh_mode and self._bvh_retarget:
                     # virdyn 重定向：直接用人体坐标 euler(y,x,z)，与备份版本一致
@@ -1719,8 +1841,16 @@ class Qt3DSkeletonWidget(QWidget):
         row2.addWidget(make_btn('view_reset.png', "Reset View", self._reset_view))
         row2.addStretch(1)
 
+        # 第三行：Log播放控制（新增）
+        row3 = QHBoxLayout()
+        row3.setSpacing(3)
+        row3.addWidget(make_btn('play.png', "播放Log文件", self._load_and_play_log))
+        row3.addWidget(make_btn('pause.png', "停止播放", self._stop_log_play))
+        row3.addStretch(1)
+
         parent_layout.addLayout(row1)
         parent_layout.addLayout(row2)
+        parent_layout.addLayout(row3)
 
     def _get_view_center(self):
         """获取相机观察中心点"""
