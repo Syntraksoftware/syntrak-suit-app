@@ -19,6 +19,12 @@ describe('Our solver', () => {
     }
   });
 
+  it('all 13 sensors have a place for their axes, on joints that are drawn', async () => {
+    const { BONES, POD_AT } = await vi.importActual('../stage/liveFigure.js');
+    expect(Object.keys(POD_AT).length).toBe(13);
+    for (const n of Object.values(POD_AT).flat()) expect(BONES.flat()).toContain(n);
+  });
+
   it('no hub: an empty state with a way forward, no capture buttons', async () => {
     render(<Solver />);
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));

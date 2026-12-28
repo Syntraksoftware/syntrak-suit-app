@@ -45,8 +45,17 @@ describe('proxy rig', () => {
 
   it('helpers stay at identity whatever the pose says', () => {
     const sk = buildProxy();
-    applyPose(sk, restPose(), { bones: { Shoulder_L: arr(q(Y, 60)) } }, 1);
-    expect(sk.getBoneByName('LeftShoulder').quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-9);
+    applyPose(sk, restPose(), { bones: { Spine3: arr(q(Y, 60)), Toe_L: arr(q(Y, 60)) } }, 1);
+    for (const n of ['Spine3', 'LeftToe']) expect(sk.getBoneByName(n).quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-9);
+  });
+
+  it('a shoulder lift from our solver raises the arm; without one the shoulder rests', () => {
+    const sk = buildProxy(), y = (n) => { sk.bones[0].updateMatrixWorld(true); return sk.getBoneByName(n).getWorldPosition(new THREE.Vector3()).y; };
+    applyPose(sk, restPose(), restPose(), 1);
+    const before = y('LeftUpperArm');
+    applyPose(sk, restPose(), { bones: { Shoulder_L: arr(q(new THREE.Vector3(0, 0, 1), 20)) } }, 1);
+    expect(y('LeftUpperArm') - before).toBeCloseTo(0.065 * Math.sin(Math.PI / 9), 5);
+    expect(y('RightUpperArm')).toBeCloseTo(before, 9);
   });
 
   it('footLift puts the lowest point on the ground', () => {

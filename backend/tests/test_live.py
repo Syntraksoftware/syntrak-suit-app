@@ -67,6 +67,10 @@ def test_no_figure_before_a_tpose_then_joints_follow():
     w = {i: d.get(i, I) for i in range(1, 14)}
     for name, p in fk.joint_positions(w, SKEL).items():
         assert close(m["joints"][name], p), name
+    each = {i: from_axis_angle((i % 3 == 0, i % 3 == 1, i % 3 == 2), 5 * i) for i in range(1, 14)}   # all 13, every axis
+    feed(live, raws(each), 9.1)
+    turns = live.frame(9.1)["turns"]
+    assert len(turns) == 13 and all(angle_between(turns[str(i)], q) < 0.02 for i, q in each.items())
 
 
 def test_bad_and_stale_pods_are_missing_with_what_hangs_off_them():
@@ -266,6 +270,58 @@ def test_hub_os_live_stage_uses_our_solve_in_the_proxy_frame(hub):
     b = pose(11.0)["bones"]
     assert close(world(b, "Thigh_L"), (0, 0, 1), 1e-3) and close(world(b, "Thigh_R"), (0, 0, 1), 1e-3)  # thighs forward
     assert {"Hips", "Thigh_L", "Shin_L", "UpperArm_L", "ForeArm_L"} <= set(b) and "Hand_L" not in b    # hands follow
+
+
+def test_the_shoulders_lift_with_their_pods_and_the_arms_stay_put(hub):
+    """Pods 8, 9 tip 35 and 70 deg when the arms go down (as measured 2026-12-28): each side is scaled by its own."""
+    from backend.raw2bvh.quaternion import rotate_vector
+    live, z = hub.live, lambda deg: from_axis_angle((0, 0, 1), deg)                  # noqa: E731
+    pose = lambda k: {**ARMS_DOWN, 8: z(35 * k), 9: z(-70 * k)}                       # noqa: E731  k: 1 down, 0 T-pose
+    hold(live, {}, "tpose", 0.0)
+    feed(live, raws(pose(1)), 9.0)
+    assert "Shoulder_L" not in live.bones(9.0)                      # no arms down captured: not known, not drawn
+    hold(live, pose(1), "armsdown", 10.0)
+
+    def lifts(d, t):
+        feed(live, raws(d), t)
+        b = live.bones(t)
+        arm = rotate_vector(mul(b["Hips"], mul(b["Shoulder_L"], b["UpperArm_L"])), (0, -1, 0))
+        return [round(math.degrees(math.asin(rotate_vector(b[f"Shoulder_{s}"], (o, 0, 0))[1])), 1) for s, o in (("L", 1), ("R", -1))], arm
+    (l, r), arm = lifts(pose(1), 20.0)
+    assert (l, r) == (0, 0) and close(arm, (0, -1, 0), 1e-3)
+    (l, r), arm = lifts(pose(0), 21.0)                              # a shrug: up, the arms still hang
+    assert (l, r) == (20, 20) and close(arm, (0, -1, 0), 1e-3)
+    turn = from_axis_angle((0, 1, 0), 80)
+    assert lifts({**pose(0.5), 8: mul(turn, z(17.5))}, 23.0)[0] == [10, 10]           # heading drift changes nothing
+    lean = z(10)
+    assert lifts({i: mul(lean, pose(1).get(i, I)) for i in range(1, 14)}, 25.0)[0] == [0, 0]   # nor a sideways lean
+
+
+def test_the_shoulders_turn_with_quick_moves_and_not_with_drift(hub):
+    from backend.raw2bvh.quaternion import rotate_vector
+    live, y = hub.live, lambda deg: from_axis_angle((0, 1, 0), deg)                   # noqa: E731
+    down = {**ARMS_DOWN, 8: from_axis_angle((0, 0, 1), 40), 9: from_axis_angle((0, 0, 1), -40)}   # gain 20 / 40
+    hold(live, {}, "tpose", 0.0)
+    hold(live, down, "armsdown", 10.0)
+    now = 20.0
+
+    def run_for(seconds, left, body=lambda t: 0):
+        """left(t): heading added to pod 8, body(t): to every pod -> how far forward the left shoulder points, deg."""
+        nonlocal now
+        for k in range(int(seconds * 20)):
+            t, now = k / 20, now + 0.05
+            feed(live, raws({i: mul(y(body(t) + (left(t) if i == 8 else 0)), down.get(i, I)) for i in range(1, 14)}), now)
+            b = live.bones(now)
+        x, _, z = rotate_vector(b["Shoulder_L"], (1, 0, 0))
+        assert close(rotate_vector(mul(b["Shoulder_L"], b["UpperArm_L"]), (0, -1, 0)), (0, -1, 0), 1e-3)   # the arm stays
+        return math.degrees(math.atan2(z, x))
+    assert abs(run_for(60, lambda t: 0.4 * t)) < 2.5                        # 24 deg of drift in a minute
+    before = run_for(1, lambda t: 24)
+    assert abs(run_for(0.5, lambda t: 24 - 30) - before - 15) < 1.5         # 30 deg forward at once: 15 drawn, forward
+    assert abs(run_for(40, lambda t: 24 - 30)) < 0.5                        # held: back to neutral
+    assert abs(run_for(3, lambda t: 24 - 30, body=lambda t: 60 * t)) < 0.5  # the whole body turning is no shoulder turn
+    now += 5
+    assert abs(run_for(0.05, lambda t: 100)) < 0.01                         # back after a restart, another heading: no jump
 
 
 def test_leo_firmware_keeps_leo_engine(hub):

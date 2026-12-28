@@ -8,6 +8,7 @@
 // character.update() solves each skier bone against its parent's pair, so the proxy also carries the
 // skier bones Leo's skeleton has no joint for (Spine1, Spine3, shoulders, toes). They stay at identity,
 // which keeps every world rotation exactly what Leo's widget computes (arms hang off the spine there).
+// Only our solver sends shoulders (backend/live.py lift_shoulders: up, down, forward, back).
 import * as THREE from 'three';
 
 const NECK_Y = 0.28;               // Spine → Neck in Leo's skeleton, split over Spine1, Spine3, Neck
@@ -24,7 +25,7 @@ const CENTRE = [
   { name: 'Head', ours: 'Head', parent: 'Neck', offset: [0, 0.06, 0] },
 ];
 const SIDE = [
-  { name: 'Shoulder', ours: null, parent: 'Spine3', offset: [0.065, SEG, 0] },
+  { name: 'Shoulder', ours: 'Shoulder', parent: 'Spine3', offset: [0.065, SEG, 0] },
   { name: 'UpperArm', ours: 'UpperArm', parent: 'Shoulder', offset: [0.065, 0, 0] },
   { name: 'LowerArm', ours: 'ForeArm', parent: 'UpperArm', offset: [0, -0.24, 0] },
   { name: 'Hand', ours: 'Hand', parent: 'LowerArm', offset: [0, -0.22, 0] },
