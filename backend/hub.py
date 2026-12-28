@@ -2,7 +2,7 @@
 
 pose    20 Hz, one per angle packet: true-left/right bone rotations plus the raw angles; source "ours" (hub-os: our
         solve, live.stage_bones; calibrated False and no bones before a T-pose) or "leo" (Leo's engine)
-sensors 5 Hz snapshot: per-sensor online / rate / still / status / quaternion, and link rates
+sensors 5 Hz snapshot: per-sensor online / rate / still / status / quaternion / restarts, and link rates
 state   on change: scanning, found suits, connection, suit info, recording
 log     one per log line, with a source the Log tab filters on
 cmd_result  hub-os: the hub's answer to every command; a refusal also comes as a log line and a notice
@@ -17,6 +17,7 @@ import traceback
 
 from backend.ble.sensors import SensorData, SENSOR_ID_MIN, SENSOR_ID_MAX
 from backend.live import Live
+from backend.restarts import Restarts
 
 ONLINE_S = 2.0          # a sensor counts as online if it reported within this many seconds
 RECONNECT_TRIES = 10    # after an unasked-for drop, try this many times, RECONNECT_S apart (server.py)
@@ -83,6 +84,8 @@ class Hub:
         self._sensors = {sid: SensorData(sid) for sid in range(SENSOR_ID_MIN, SENSOR_ID_MAX + 1)}
         self._stamp: dict[int, float] = {}          # monotonic time of each sensor's last update
         self._n_imu: dict[int, int] = {}
+        self.restarts = Restarts()                  # counted from this connection on
+        self._restarted_at: dict[int, float] = {}   # wall clock of each sensor's last restart
         self._n_angle = 0
         self._win_start = None
         self._frame_at_start = None
@@ -94,6 +97,7 @@ class Hub:
     def on_angles(self, d: dict, now: float | None = None) -> dict:
         """hub-os: the bones come from our solve (Live.bones), calibrated: False before a T-pose; else Leo's engine."""
         self._n_angle += 1
+        self.restarts.heard(time.monotonic() if now is None else now)
         self.frame = d.get("frame_cnt")
         angles = {k: v for k, v in d.items() if isinstance(k, int)}
         m = {"type": "pose", "frame": self.frame, "angles": {str(k): list(v) for k, v in angles.items()}}
@@ -102,8 +106,9 @@ class Hub:
             return {**m, "source": "ours", "calibrated": bones is not None, "bones": bones or {}}
         return {**m, "source": "leo", "bones": {n: list(q) for n, q in self.engine.solve(angles).items()}}
 
-    def on_imu(self, data: dict, now: float | None = None) -> None:
-        now = time.monotonic() if now is None else now
+    def on_imu(self, data: dict, now: float | None = None) -> list[dict]:
+        """-> the log lines of the sensors that restarted."""
+        now, out = time.monotonic() if now is None else now, []
         for sid, info in data.items():
             s = self._sensors.get(sid) if isinstance(sid, int) else None
             if s is None or "quat" not in info or len(info["quat"]) < 4:
@@ -112,6 +117,12 @@ class Hub:
             self.live.on_imu(sid, info["quat"][:4], now)
             self._stamp[sid] = now
             self._n_imu[sid] = self._n_imu.get(sid, 0) + 1
+            before = self.restarts.count.get(sid, 0)
+            if line := self.restarts.on_imu(sid, info["quat"][:4], info.get("status", 0), now):
+                if self.restarts.count.get(sid, 0) > before:
+                    self._restarted_at[sid] = time.time()
+                out.append(self.log(line))
+        return out
 
     def sensors(self, now: float) -> dict:
         dt = None if self._win_start is None else now - self._win_start
@@ -120,7 +131,8 @@ class Hub:
         for sid, s in self._sensors.items():
             online = sid in self._stamp and now - self._stamp[sid] < ONLINE_S
             sensors[str(sid)] = {"online": online, "rate": rate(self._n_imu.get(sid, 0)), "still": s.is_stationary,
-                                 "status": s.status, "q": [s.qw, s.qx, s.qy, s.qz]}
+                                 "status": s.status, "q": [s.qw, s.qx, s.qy, s.qz],
+                                 "restarts": self.restarts.count.get(sid, 0), "restarted_at": self._restarted_at.get(sid)}
         fpp = None
         if self._n_angle and self.frame is not None and self._frame_at_start is not None:
             fpp = round((self.frame - self._frame_at_start) / self._n_angle, 2)

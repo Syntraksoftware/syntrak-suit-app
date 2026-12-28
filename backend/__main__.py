@@ -66,7 +66,11 @@ def wire(ble, hub, server, files):
     ble.sig_device_info.connect(then_push(hub.set_device))
     ble.sig_recording_state.connect(then_push(hub.set_recording))
     ble.sig_angle_data.connect(g(lambda d: server.broadcast(hub.on_angles(d)), "pose"))
-    ble.sig_imu_data.connect(g(hub.on_imu, "sensors"))
+
+    def on_imu(d):
+        for m in hub.on_imu(d):
+            server.broadcast(m)
+    ble.sig_imu_data.connect(g(on_imu, "sensors"))
     ble.sig_log.connect(g(report, "log"))
     ble.sig_file_resp.connect(g(lambda p: server.broadcast(files.on_list(p)), "file list"))
     ble.sig_file_remark.connect(g(lambda p: server.broadcast(files.on_remark(p)), "remark"))

@@ -7,7 +7,7 @@ import { go } from '../shell/useRoute.js';
 import { ROOT } from './SdCard.jsx';
 import { folderInfo, sortFolders } from '../sdfiles.js';
 import { onWatch } from '../hubos.js';
-import { NAMES, stateOf } from '../sensors.js';
+import { NAMES, stateOf, restartText } from '../sensors.js';
 
 const SAY = { live: 'sending', stale: 'slow', off: 'off' };
 
@@ -17,10 +17,10 @@ function SensorList({ sensors }) {
   return (
     <div className="sgrid">
       {[...Array(13)].map((_, i) => {
-        const sid = i + 1, st = stateOf(sensors.sensors?.[String(sid)]);
+        const sid = i + 1, s = sensors.sensors?.[String(sid)], st = stateOf(s), again = restartText(s);
         return (
           <div key={sid} className={`srow${st === 'off' ? ' off' : ''}`} data-sid={sid}>
-            <span><span className={`sd${st === 'live' ? '' : st === 'stale' ? ' warn' : ' off'}`} />{`S${sid} ${NAMES[sid]}`}</span><em>{SAY[st]}</em>
+            <span><span className={`sd${st === 'live' ? '' : st === 'stale' ? ' warn' : ' off'}`} />{`S${sid} ${NAMES[sid]}`}</span><em className={again ? 'warn' : undefined}>{again ? `${SAY[st]} · restarted ${again}` : SAY[st]}</em>
           </div>
         );
       })}

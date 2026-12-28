@@ -36,6 +36,13 @@ export function stateOf(s) {
   return s.rate >= MIN_RATE ? 'live' : 'stale';
 }
 
+/** '3 times, last 14:49:02' for a sensor that restarted since the suit was connected, else null. */
+export function restartText(s) {
+  if (!s?.restarts) return null;
+  const at = new Date(s.restarted_at * 1000).toLocaleTimeString('en-GB', { hour12: false });
+  return s.restarts === 1 ? `once, at ${at}` : `${s.restarts} times, last ${at}`;
+}
+
 /** Two columns, the figure facing the viewer: the wearer's right side on the left, sorted by height, min LABEL_GAP apart. */
 export function layoutLabels(points, width) {
   const out = [];
