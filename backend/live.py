@@ -1,7 +1,7 @@
 """Live posture from our own raw-to-BVH chain (backend/raw2bvh, vendored from syntrak-motion; spec research/spec/raw2bvh.tex).
 
 Keeps each pod's newest raw quaternion (hub-os IMU_RAW: chip -> world) and solves one frame on request (20 Hz, __main__):
-  {"type": "live_pose", "joints": {joint name: [x, y, z] cm, Hips at 0}, "missing": [pod], "bad": {pod: reason}, "cal": {...}}
+  {"type": "live_pose", "joints": {joint name: [x, y, z] cm, Hips at 0}, "turns": {pod: [w, x, y, z] since the T-pose}, "missing": [pod], "bad": {pod: reason}, "cal": {...}}
 Body frame +X right, +Y up, +Z back (the body faces -Z). missing: pods with no fresh valid sample (not drawn, nor what hangs off them).
 Calibration, command live_capture (pose "tpose" | "armsdown" | "squat"): READY_S to get into position, then the first two
 average HOLD_S of samples per pod. The watch's calibration (hub-os CAL_STATUS, on_cal) captures the same poses by itself:
@@ -10,9 +10,12 @@ The T-pose gives every pod's tilt from gravity (mount.tilt_only_mount) and the r
 (mount.estimate_mounts), as syntrak-motion research/tools/raw2bvh_replay.py measured_qexp. Squats record SQUAT_S of every
 sample (2-3 slow squats) and add the leg pods' turn about the vertical (mount.leg_mounts; a pod whose spread is over 15 deg
 keeps its tilt-only mount). Before a T-pose: no figure (joints {}, reference None).
+The Live skier's shoulders go up and down with pods 8 and 9 (lifts; spec research/spec/shoulder.tex).
 """
+from math import asin, atan2, degrees, exp
+
 from backend.raw2bvh import calibration, fk, mount, skeleton, solve
-from backend.raw2bvh.quaternion import align_sign, from_axis_angle, inv, mul, normalize, vangle
+from backend.raw2bvh.quaternion import align_sign, from_axis_angle, inv, mul, normalize, rotate_vector, vangle
 from backend.raw2bvh.sample_loader import check_raw
 
 READY_S = 3.0          # get into position after pressing Capture
@@ -33,8 +36,8 @@ I = (1.0, 0.0, 0.0, 0.0)
 # differ by a turn of 180 deg about Y, (x, y, z) -> (-x, y, -z), a proper rotation: q -> c q c^-1 with c = (0, 0, 1, 0)
 # is (w, x, y, z) -> (w, -x, y, -z). The proxy's rest is identity with the arms hanging down; ours (the T-pose
 # reference) has them straight out, so each arm bone's world rotation is W_pod (proxy frame) times rest, the turn
-# about Z that lifts the hanging arm out to its side. Pods 2, 3 (hips) and 8, 9 (shoulders) have no proxy bone: the
-# thigh's W already carries the hip's. Bones with no pod (pelvis, spine, neck, head, hands, feet) stay at identity
+# about Z that lifts the hanging arm out to its side. Pods 2, 3 (hips) have no proxy bone: the
+# thigh's W already carries the hip's. Pods 8, 9 (shoulders) lift theirs (lifts). Bones with no pod (pelvis, spine, neck, head, hands, feet) stay at identity
 # against their parent, so they follow it; a missing pod's bone too.
 REST_L, REST_R = from_axis_angle((0, 0, 1), 90), from_axis_angle((0, 0, 1), -90)   # -Y to +X (left), to -X (right)
 STAGE = {"Hips": (1, None, None),
@@ -42,6 +45,48 @@ STAGE = {"Hips": (1, None, None),
          "Thigh_R": (5, "Hips", None), "Shin_R": (7, "Thigh_R", None),
          "UpperArm_L": (10, "Hips", REST_L), "ForeArm_L": (12, "UpperArm_L", REST_L),
          "UpperArm_R": (11, "Hips", REST_R), "ForeArm_R": (13, "UpperArm_R", REST_R)}
+
+
+# Shoulder lift from gravity, which does not drift; the turn forward and back from the fast part of the pod's heading, which does.
+LIFT_DEG = 20.0             # knob, not measured: how far the drawn collarbone rises from arms down to the T-pose
+LIFT_RANGE = (-0.25, 1.75)  # in those units: drooping, to a full shrug or an arm overhead
+TURN_TAU_S = 10.0           # knob: the heading's slow mean, taken off; a shoulder held turned goes back over 20 to 30 s
+TURN_MAX_DEG = 25.0
+TURN_GAP_S = 1.0            # a pod back after this long starts from no turn
+LIFT_MIN_DEG = 15.0         # a pod that tips less than this between the two poses says nothing about the shoulder
+SHOULDERS = {8: ("L", -1), 9: ("R", 1)}    # pod: side, its outward direction along +X
+
+
+def shoulder_tilts(d):
+    """{8 or 9: deg}: how far the pod's outward axis points up, less the waist's own sideways lean (0 at the T-pose)."""
+    up = {i: rotate_vector(inv(d[i]), (0, 1, 0))[0] for i in (1, *SHOULDERS) if i in d}
+    return {i: degrees(asin(max(-1, min(1, out * up[i]))) - asin(max(-1, min(1, out * up[1]))))
+            for i, (_, out) in SHOULDERS.items() if i in up and 1 in up}
+
+
+def wrap180(a):
+    return (a + 180) % 360 - 180
+
+
+def shoulder_headings(d):
+    """{8 or 9: deg}: turn about the vertical against the waist. Drift adds to it exactly (shoulder.tex)."""
+    h = {i: 2 * degrees(atan2(d[i][2], d[i][0])) for i in (1, *SHOULDERS) if i in d}
+    return {i: wrap180(h[i] - h[1]) for i in SHOULDERS if i in h and 1 in h}
+
+
+def lift_shoulders(bones, tilts, turns, down):
+    """Add Shoulder_L/R to the stage's bones; the arm keeps its own direction. turns: the headings less their slow mean;
+    down: shoulder_tilts with the arms down."""
+    for i, tilt in tilts.items():
+        side, out = SHOULDERS[i]
+        if down.get(i, 0) > -LIFT_MIN_DEG or f"UpperArm_{side}" not in bones:
+            continue
+        lift = LIFT_DEG * max(LIFT_RANGE[0], min(LIFT_RANGE[1], 1 - tilt / down[i]))
+        turn = max(-TURN_MAX_DEG, min(TURN_MAX_DEG, turns.get(i, 0) * LIFT_DEG / -down[i]))
+        s = mul(from_axis_angle((0, 1, 0), turn), from_axis_angle((0, 0, 1), -out * lift))   # the proxy's left is at +X: about +Z it goes up
+        bones[f"Shoulder_{side}"] = list(s)
+        bones[f"UpperArm_{side}"] = list(mul(inv(s), bones[f"UpperArm_{side}"]))
+    return bones
 
 
 def stage_bones(w):
@@ -80,6 +125,8 @@ class Live:
         self.poses, self.uncaptured = {}, {}        # pose: {pod: mean q} (squat: {pod: [q]}) · pose: [pods with no sample]
         self.capturing = None                       # {pose, start, end, samples {pod: [(t, q)]}, step (hub only), at, ms_left}
         self.note = None                            # why the watch's last capture was not used
+        self.down = {}                              # shoulder_tilts with the arms down
+        self.slow = {}                              # shoulder pod: (slow mean of its heading, time)
         self.tilt, self.arms, self.legs = {}, {}, {}  # mount quality: nominal tilt per pod · arm pods' · leg pods' report
 
     def on_imu(self, sid, q, now):
@@ -157,6 +204,17 @@ class Live:
                                   "spread_deg": None if r["spread_deg"] is None else round(r["spread_deg"], 1)}
                          for i, r in report.items()}
         self.qexp, self.ref = q, calibration.record_reference(t, q)
+        self.down = shoulder_tilts(solve.solve_frame(a, self.ref, q, self.skel)["d"]) if a else {}
+        self.slow = {}
+
+    def shoulder_turns(self, d, now):
+        """The headings less their slow mean: a high pass with TURN_TAU_S."""
+        out = {}
+        for i, r in shoulder_headings(d).items():
+            c, t = self.slow.get(i, (r, now))
+            c = r if now - t > TURN_GAP_S else c + (1 - exp(-(now - t) / TURN_TAU_S)) * wrap180(r - c)
+            self.slow[i], out[i] = (c, now), wrap180(r - c)
+        return out
 
     def bones(self, now):
         """The Live stage's bones from our solve (stage_bones), or None before a T-pose. In the watch's steps 1 and 2 a
@@ -169,8 +227,9 @@ class Live:
             return None
         if step == 2 and 1 in raw:
             raw[1] = upright_waist(raw[1], self.poses["tpose"][1]) if 1 in self.poses["tpose"] else raw[1]
-        j = solve.solve_frame(raw, self.ref, self.qexp, self.skel)["j"]
-        return stage_bones(fk.forward_kinematics(j, self.skel))
+        s = solve.solve_frame(raw, self.ref, self.qexp, self.skel)
+        return lift_shoulders(stage_bones(fk.forward_kinematics(s["j"], self.skel)), shoulder_tilts(s["d"]),
+                              self.shoulder_turns(s["d"], now), self.down)
 
     def frame(self, now):
         c = self.capturing
@@ -181,7 +240,8 @@ class Live:
         c = self.capturing
         raw = {i: q for i, (q, t) in self.raw.items() if now - t < STALE_S}
         j = self.ref and solve.solve_frame(raw, self.ref, self.qexp, self.skel)["j"]
-        pos = fk.joint_positions(fk.forward_kinematics(j, self.skel), self.skel) if j else {}
+        w = fk.forward_kinematics(j, self.skel) if j else {}
+        pos = fk.joint_positions(w, self.skel) if j else {}
         got = {p: bool(self.poses.get(p)) for p in POSES}
         shown = c and c.get("shown", c["start"])
         ready = c and now < shown
@@ -191,4 +251,5 @@ class Live:
                **got, "reference": "tpose" if self.ref else None,
                "tilt": self.tilt, "arms": self.arms, "legs": self.legs, "uncaptured": self.uncaptured}
         return {"type": "live_pose", "joints": {n: [round(c, 1) for c in p] for n, p in pos.items()},
+                "turns": {str(i): [round(c, 4) for c in q] for i, q in w.items()},
                 "missing": [i for i in PODS if i not in raw], "bad": {str(i): w for i, w in self.bad.items()}, "cal": cal}

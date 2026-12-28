@@ -57,6 +57,9 @@ export default function Solver() {
               <span className="hint">Drag to rotate · scroll to zoom · right-drag to pan · blue left, orange right</span>
             </div>
           )}
+          {on && cal?.reference && (
+            <span className="axkey">Each sensor’s own turn since the T-pose: <b style={{ color: '#e11d48' }}>side</b> <b style={{ color: '#16a34a' }}>up</b> <b style={{ color: '#7c3aed' }}>front</b> · turning about up drifts with time</span>
+          )}
           {on && !cal?.reference && (
             <div className="live-empty"><Empty glyph="✦" title="Calibrate first: double-press the watch key, or use Capture T-pose" /></div>
           )}

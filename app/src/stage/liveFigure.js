@@ -12,6 +12,14 @@ export const BONES = [
   ['Hips', 'Shoulder_Left'], ['Shoulder_Left', 'UpperArm_Left'], ['UpperArm_Left', 'ForeArm_Left'], ['ForeArm_Left', 'Hand_Left'],
   ['Hips', 'Shoulder_Right'], ['Shoulder_Right', 'UpperArm_Right'], ['UpperArm_Right', 'ForeArm_Right'], ['ForeArm_Right', 'Hand_Right'],
 ];
+// where each pod's axes are drawn: halfway along the segment it is strapped to
+export const POD_AT = {
+  1: ['Hips', 'Hips'], 2: ['Hip_Left', 'Hip_Left'], 3: ['Hip_Right', 'Hip_Right'],
+  4: ['Hip_Left', 'Calf_Left'], 5: ['Hip_Right', 'Calf_Right'], 6: ['Calf_Left', 'Ankle_Left'], 7: ['Calf_Right', 'Ankle_Right'],
+  8: ['Shoulder_Left', 'UpperArm_Left'], 9: ['Shoulder_Right', 'UpperArm_Right'], 10: ['UpperArm_Left', 'ForeArm_Left'],
+  11: ['UpperArm_Right', 'ForeArm_Right'], 12: ['ForeArm_Left', 'Hand_Left'], 13: ['ForeArm_Right', 'Hand_Right'],
+};
+export const AXES = [['side', 0xe11d48, [1, 0, 0]], ['up', 0x16a34a, [0, 1, 0]], ['front', 0x7c3aed, [0, 0, -1]]];   // at the T-pose
 const NAMES = [...new Set(BONES.flat())];
 const SUNKEN = 0xf1f2f6, INK = 0x131840, LEFT = 0x2673f2, RIGHT = 0xf28c26;
 const SPAN = 240, MID_Y = 100;                          // cm of height in view, and its middle
@@ -35,6 +43,19 @@ export function createLiveFigure(el, { getLive }) {
   const bones = BONES.map(([, b]) => { const m = new THREE.Mesh(boneGeo, mat(side(b))); scene.add(m); return m; });
   const dotGeo = new THREE.SphereGeometry(2.4, 12, 12);
   const dots = Object.fromEntries(NAMES.map((n) => { const d = new THREE.Mesh(dotGeo, mat(side(n))); scene.add(d); return [n, d]; }));
+
+  const axes = Object.fromEntries(Object.keys(POD_AT).map((i) => {      // over the bones, so none is hidden inside the body
+    const g = new THREE.Group();
+    for (const [, color, dir] of AXES) {
+      const m = new THREE.Mesh(boneGeo, new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true }));
+      m.scale.set(0.7, 0.7, 13);
+      m.lookAt(...dir);
+      m.renderOrder = 1;
+      g.add(m);
+    }
+    scene.add(g);
+    return [i, g];
+  }));
 
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 4000);
   const persp = new THREE.PerspectiveCamera(40, 1, 1, 5000);
@@ -93,6 +114,14 @@ export function createLiveFigure(el, { getLive }) {
       const p = at(n);
       dots[n].visible = !!p;
       if (p) dots[n].position.fromArray(p);
+    }
+    const turns = getLive()?.turns ?? {};
+    for (const [i, g] of Object.entries(axes)) {
+      const q = turns[i], pa = at(POD_AT[i][0]), pb = at(POD_AT[i][1]);
+      g.visible = !!(q && pa && pb);
+      if (!g.visible) continue;
+      g.position.set(...pa.map((v, k) => (v + pb[k]) / 2));
+      g.quaternion.set(q[1], q[2], q[3], q[0]);
     }
     controls.update();
     renderer.render(scene, cam);
