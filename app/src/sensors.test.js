@@ -13,6 +13,8 @@ describe('sensors', () => {
     const at = new Date(2026, 11, 28, 14, 49, 2) / 1000;
     expect(restartText({ restarts: 3, restarted_at: at })).toBe('3 times, last 14:49:02');
     expect(restartText({ restarts: 1, restarted_at: at })).toBe('once, at 14:49:02');
+    expect(restartText({ restarts: 1, likely: 2, restarted_at: at })).toBe('once + 2 likely, last 14:49:02');
+    expect(restartText({ restarts: 0, likely: 5, restarted_at: at })).toBe('5 likely, last 14:49:02');
     expect([restartText({ restarts: 0, restarted_at: null }), restartText(undefined)]).toEqual([null, null]);
   });
 

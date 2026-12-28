@@ -8,13 +8,14 @@ export const initial = () => ({
   up: false, state: null, sensors: null, pose: null, livePose: null, log: [], history: {},
   files: {}, remark: null, downloads: null, solves: null, notices: [],
   logSessions: null, logHistory: null,        // saved logs (backend/logbook.py): the list · the one last asked for
+  bleRate: [], bleSum: null,                  // [[t, {pod: {hz}}]], watch to computer over Bluetooth, one a second for the last minute · the second under way
   podRate: [],                                // hub-os: [[t, {pod: {hz, raw}}]], pod to watch over CAN, the last minute
   cal: null, calDone: null,                   // hub-os: the live CAL_STATUS (null when the hub stops sending) · the last result it showed
   recSince: null, errors: 0, errorsSeen: 0,   // recording clock start (ms) · error rows received · errors counted when Log was last on screen
 });
 
 // the SD listing and remark go too: the next suit (or this one, changed) is asked again. Not one read over the USB cable
-const suitGone = (s) => ({ ...s, pose: null, livePose: null, sensors: null, history: {}, podRate: [], recSince: null,
+const suitGone = (s) => ({ ...s, pose: null, livePose: null, sensors: null, history: {}, podRate: [], bleRate: [], bleSum: null, recSince: null,
   files: s.up && s.downloads?.usb ? s.files : {}, remark: null, cal: null, calDone: null });
 
 // Toasts: a backend {type:'notice'}, or a download that just finished. 'dismiss' (from the app) drops one.
@@ -24,6 +25,16 @@ function notify(s, tone, text) {
   return { ...s, notices: [...s.notices, { id, tone, text }].slice(-NOTICES_MAX) };
 }
 const fileName = (remote) => remote.split('/').pop();
+
+/** The sensors message counts packets over 0.2 s, 4 or so: a second's worth makes a steady rate. */
+function bleSecond(s, m) {
+  const t = m._t ?? 0, was = s.bleSum ?? { t0: t, n: 0, sum: {} }, sum = { ...was.sum };
+  for (const [sid, e] of Object.entries(m.sensors ?? {})) sum[sid] = (sum[sid] ?? 0) + (e.rate ?? 0);
+  const n = was.n + 1;
+  if (t - was.t0 < 0.95) return { bleSum: { t0: was.t0, n, sum } };
+  const pods = Object.fromEntries(Object.entries(sum).map(([sid, v]) => [sid, { hz: v / n }]));
+  return { bleSum: { t0: t, n: 0, sum: {} }, bleRate: [...s.bleRate.filter(([tt]) => t - tt <= HISTORY_S), [t, pods]] };
+}
 
 export function reduce(s, m) {
   switch (m.type) {
@@ -40,7 +51,7 @@ export function reduce(s, m) {
       return { ...s, state: m, recSince: !m.recording ? null : s.recSince ?? (turnedOn ? m._at ?? Date.now() : null) };
     }
     case 'sensors':
-      return { ...s, sensors: m };
+      return { ...s, sensors: m, ...bleSecond(s, m) };
     case 'pose': {
       const t = m._t ?? 0, history = { ...s.history };
       for (const [sid, [y, x, z]] of Object.entries(m.angles ?? {})) {

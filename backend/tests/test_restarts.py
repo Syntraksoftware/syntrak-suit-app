@@ -1,4 +1,5 @@
 """A pod that restarted is counted once; a gap in the link never is (backend/restarts.py)."""
+import struct
 import time
 from unittest.mock import MagicMock
 
@@ -83,6 +84,28 @@ def test_a_pod_that_was_never_settled(hub):
     s.send(1.5, silent=[2], p2=(0, NEW), p5=(40, SETTLED))
     s.send(1, p2=(0, NEW), p5=(40, SETTLED))        # it faced there already: said, not counted
     assert s.restarts(2) == 1 and "can't tell" in s.lines[-1]["line"]
+
+
+def test_a_silence_is_likely_a_restart_only_if_the_watch_missed_the_pod_too(hub):
+    s, n = Suit(hub), {2: 0, 5: 0}
+    likely = lambda: hub.sensors(s.t)["sensors"]["2"]["likely"]     # noqa: E731
+    still = dict(p2=(0, NEW), p5=(40, SETTLED))     # pod 2 faces its start heading all along: nothing proves a restart
+
+    def second(seconds, silent=(), missed=0.0):     # the watch heard pod 5 at 60 Hz, and pod 2 but for missed seconds
+        s.send(seconds, silent=silent, **still)
+        n[5] += round(60 * seconds)
+        n[2] += round(60 * (seconds - missed))
+        got = hub.silences(struct.pack("<I26H", int(s.t * 1000), *[n.get(i, 0) for i in range(1, 14)], *[0] * 13), now=s.t)
+        return [m["line"] for m in got]
+    assert second(1) == second(1) == []
+    second(1.5, silent=[2])                         # the watch heard it all the time: Bluetooth lost it
+    assert second(1) == [] and likely() == 0
+    second(1.5, silent=[2], missed=1.4)
+    assert "S2 likely restarted" in second(1)[0] and (s.restarts(2), likely()) == (0, 1)
+    assert hub.sensors(s.t)["sensors"]["2"]["restarted_at"]
+    second(6, silent=[2], missed=6)                 # longer than any restart seen: said, not counted
+    assert "can't tell" in second(1)[0] and likely() == 1
+    assert s.lines == []
 
 
 def test_a_new_connection_starts_at_zero(hub):

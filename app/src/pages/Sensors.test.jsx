@@ -10,7 +10,7 @@ vi.mock('../stage/suitFigure.js', () => ({ createSuitFigure: async () => ({ setS
 const sensorsMsg = {
   type: 'sensors',
   link: { angle_hz: 20.0, imu_hz: 139, frame: 2516, frames_per_packet: 0.71 },
-  sensors: Object.fromEntries([...Array(13)].map((_, i) => [String(i + 1), { online: i + 1 === 10, rate: 19.6, still: false, status: 0x01, q: [1, 0, 0, 0] }])),
+  sensors: Object.fromEntries([...Array(13)].map((_, i) => [String(i + 1), { online: i + 1 === 10, rate: 19.6, still: false, status: 0x01, q: [Math.cos(Math.PI / 12), 0, 0, Math.sin(Math.PI / 12)] }])),
 };
 const on = {
   ...initial(), up: true, state: { connected: true }, sensors: sensorsMsg,
@@ -24,7 +24,7 @@ describe('Sensors', () => {
     expect(screen.queryByText('LINK')).toBeNull();
     expect(screen.queryByText('FRAMES / PACKET')).toBeNull();
     const big = [...container.querySelectorAll('.sens-side .bigfig')].map((b) => [b.dataset.ax, b.querySelector('.big').textContent]);
-    expect(big).toEqual([['Y', '18.1°'], ['X', '-67.1°'], ['Z', '-91.5°']]);
+    expect(big).toEqual([['Y', '30.0°'], ['X', '0.0°'], ['Z', '0.0°']]);      // its own turn about the vertical, not the watch's joint angles
     const row = (k) => [...container.querySelectorAll('.kv')].find((r) => r.firstChild.textContent === k).lastChild.textContent;
     expect(row('State')).toBe('moving · 20/s');
     expect(row('Status byte')).toBe('0x01');
@@ -51,6 +51,21 @@ describe('Sensors', () => {
     expect(rows.slice(0, 4).map((r) => [r.classList[1], r.lastChild.textContent])).toEqual([['ok', '60 Hz'], ['warn', '41 Hz'], ['off', 'off'], ['ok', '20 Hz +104']]);
     expect(rows.length).toBe(13);
     expect(screen.getByText('2 WEAK OR OFF')).toBeTruthy();
+  });
+
+  it('two tables: the cable to the watch, then Bluetooth to here; each label names the leg that is broken', async () => {
+    const pods = (o) => Object.fromEntries([...Array(13)].map((_, i) => [i + 1, { hz: 20, ...o[i + 1] }]));
+    const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
+    const label = (n) => [...container.querySelectorAll('.wlink')][n], cell = (n, sid) => label(n).querySelectorAll('.wl')[sid - 1];
+    await act(async () => __setStore({ ...on, podRate: [[1, pods({ 2: { hz: 0 } })]], bleRate: [[1, pods({ 2: { hz: 0 }, 3: { hz: 0 }, 4: { hz: 9 } })]] }));
+    expect(label(0).querySelector('.no').textContent).toBe('1 · SENSOR → WATCH');
+    expect(label(1).querySelector('.no').textContent).toBe('2 · WATCH → COMPUTER');
+    expect(cell(0, 2).lastChild.textContent).toBe('off');
+    expect([2, 3, 4, 5].map((i) => [cell(1, i).classList[1], cell(1, i).lastChild.textContent])).toEqual([['idle', 'no input'], ['off', 'off'], ['warn', '9 Hz'], ['ok', '20 Hz']]);
+    expect(label(1).textContent).toContain('2 WEAK OR OFF');          // the sensor the watch doesn't hear is not Bluetooth's fault
+    await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
+    expect(container.querySelectorAll('.wl').length).toBe(0);
+    expect(screen.getByText('The watch is not connected to this computer. Open Connect.')).toBeTruthy();
   });
 
   it('not connected: figures and rows read ·', async () => {

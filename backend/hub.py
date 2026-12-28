@@ -86,7 +86,7 @@ class Hub:
         self._stamp: dict[int, float] = {}          # monotonic time of each sensor's last update
         self._n_imu: dict[int, int] = {}
         self.restarts = Restarts()                  # counted from this connection on
-        self._restarted_at: dict[int, float] = {}   # wall clock of each sensor's last restart
+        self._restarted_at: dict[int, float] = {}   # wall clock of each sensor's last restart, sure or likely
         self._n_angle = 0
         self._win_start = None
         self._frame_at_start = None
@@ -134,7 +134,8 @@ class Hub:
             online = sid in self._stamp and now - self._stamp[sid] < ONLINE_S
             sensors[str(sid)] = {"online": online, "rate": rate(self._n_imu.get(sid, 0)), "still": s.is_stationary,
                                  "status": s.status, "q": [s.qw, s.qx, s.qy, s.qz],
-                                 "restarts": self.restarts.count.get(sid, 0), "restarted_at": self._restarted_at.get(sid)}
+                                 "restarts": self.restarts.count.get(sid, 0), "likely": self.restarts.likely.get(sid, 0),
+                                 "restarted_at": self._restarted_at.get(sid)}
         fpp = None
         if self._n_angle and self.frame is not None and self._frame_at_start is not None:
             fpp = round((self.frame - self._frame_at_start) / self._n_angle, 2)
@@ -176,6 +177,15 @@ class Hub:
             return None
         hz = [round(((b - a) & 0xFFFF) * 1000 / ms, 1) for a, b in zip(last[1:], now[1:])]
         return {"type": "pod_rate", "pods": {str(i + 1): {"hz": hz[i], "raw": hz[i + 13]} for i in range(SENSOR_ID_MAX)}}
+
+    def silences(self, p: bytes, now: float | None = None) -> list[dict]:
+        """The same packet -> the log lines of the silences the watch saw too (restarts.py)."""
+        n, out = struct.unpack_from("<I26H", p), []
+        for sid, line in self.restarts.on_counts(n[0], dict(enumerate(n[1:14], 1)), time.monotonic() if now is None else now):
+            if "likely" in line:
+                self._restarted_at[sid] = time.time()
+            out.append(self.log(line))
+        return out
 
     def cal_gone(self, now: float) -> dict | None:
         """Once, when CAL_STATUS stops: the hub is back to Ready (or recording)."""

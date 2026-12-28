@@ -156,4 +156,13 @@ describe('store: recording clock and error count', () => {
     expect(s.calDone.results).toEqual(res);
     expect(reduce(s, { type: 'state', connected: false }).calDone).toBeNull();
   });
+
+  it('watch to computer rates are averaged over a second, and go when the suit does', () => {
+    let s = initial();
+    for (let k = 0; k <= 10; k++) s = reduce(s, { type: 'sensors', link: {}, sensors: { 1: { rate: k % 2 ? 15 : 25 } }, _t: 100 + k * 0.2 });
+    expect(s.bleRate.length).toBe(2);
+    expect(s.bleRate.at(-1)[1][1].hz).toBeGreaterThan(18);
+    expect(s.bleRate.at(-1)[1][1].hz).toBeLessThan(22);
+    expect(reduce(s, { type: 'state', connected: false }).bleRate).toEqual([]);
+  });
 });

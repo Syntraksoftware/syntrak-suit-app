@@ -1,5 +1,6 @@
 // Our 13 sensors: where each one is strapped on the Telos skier's rig, what it's called, its state,
 // and where its label goes in the two-column layout on the Sensors tab.
+import { Euler, Quaternion } from 'three';
 
 // rig bone, next bone, how far along (the strap sits part-way down the limb). Rig names: character.js BONE_MAP.
 export const MOUNT = {
@@ -30,23 +31,32 @@ export function angleMode() {
 }
 export const showAngle = (v) => (angleMode() === 'raw' ? v : wrap180(v));
 
+/** A sensor's own angles from its quaternion (z up): [turn about the vertical, tip, roll], deg. Needs no T-pose, unlike the watch's joint angles. */
+export function ownAngles([w, x, y, z]) {
+  const e = new Euler().setFromQuaternion(new Quaternion(x, z, -y, w), 'YXZ');
+  return [e.y, e.x, e.z].map((r) => (r * 180) / Math.PI);
+}
+
 /** live / stale / off from the backend's per-sensor entry {online, rate, ...}. */
 export function stateOf(s) {
   if (!s?.online) return 'off';
   return s.rate >= MIN_RATE ? 'live' : 'stale';
 }
 
-/** '3 times, last 14:49:02' for a sensor that restarted since the suit was connected, else null. */
+/** '3 times, last 14:49:02', '3 times + 2 likely, last …' or '2 likely, last …' since the suit was connected, else null. */
 export function restartText(s) {
-  if (!s?.restarts) return null;
+  if (!s?.restarts && !s?.likely) return null;
   const at = new Date(s.restarted_at * 1000).toLocaleTimeString('en-GB', { hour12: false });
-  return s.restarts === 1 ? `once, at ${at}` : `${s.restarts} times, last ${at}`;
+  if (s.restarts === 1 && !s.likely) return `once, at ${at}`;
+  return `${[s.restarts && (s.restarts === 1 ? 'once' : `${s.restarts} times`), s.likely && `${s.likely} likely`].filter(Boolean).join(' + ')}, last ${at}`;
 }
 
 /** A pod answers the watch's 60 Hz sync; while it also sends gyro and accelerometer (recording) it drops to 20 (hub-os can_link.h). */
 export const wantHz = (p) => (p.raw > 0 ? 20 : 60);
 /** off / warn / ok: under 90 % of what it should send is a weak connection. */
 export const linkTone = (p) => (!p?.hz ? 'off' : p.hz < 0.9 * wantHz(p) ? 'warn' : 'ok');
+/** Watch to computer: the watch passes each sensor it hears on at 20 Hz (hub-os hub.c ANGLE_PERIOD_MS); Bluetooth comes in bursts, so 15. */
+export const bleTone = (p) => (!p?.hz ? 'off' : p.hz < 15 ? 'warn' : 'ok');
 
 /** Two columns, the figure facing the viewer: the wearer's right side on the left, sorted by height, min LABEL_GAP apart. */
 export function layoutLabels(points, width) {
