@@ -43,26 +43,39 @@ function SuitFigure({ states, entries, why, picked, onPick }) {
     </div>
   );
 }
-/** One leg of a sensor's way to this computer: a line and a rate per sensor over the last minute. idle(sid): nothing to pass on. */
-function LinkTable({ no, hist, top, toneOf, idle = () => false, empty, foot, picked, onPick }) {
-  const [now, cur] = hist.at(-1) ?? [];
-  const X = (t) => 100 - ((now - t) / HISTORY_S) * 100, Y = (hz) => 19 - (Math.min(hz, top * 1.1) / (top * 1.1)) * 18;
-  const weak = cur && Object.keys(NAMES).filter((sid) => !idle(sid) && toneOf(cur[sid]) !== 'ok').length;
+/** Every sensor's way to this computer, a leg per column: a line and a rate over the last minute.
+ *  leg = { no, hist, top, toneOf, idle(sid): nothing to pass on }. A leg with no history yet reads ·. */
+function LinkTable({ legs, empty, foot, picked, onPick }) {
+  const sids = Object.keys(NAMES).map(Number);
+  const cols = legs.map((l) => {
+    const [now, cur] = l.hist.at(-1) ?? [], idle = l.idle ?? (() => false);
+    const tone = (sid) => (!cur ? 'idle' : idle(sid) ? 'idle' : l.toneOf(cur[sid]));
+    return { ...l, cur, tone, weak: cur && sids.filter((sid) => !['ok', 'idle'].includes(tone(sid))).length,
+      line: (sid) => l.hist.map(([t, pods]) => `${(100 - ((now - t) / HISTORY_S) * 100).toFixed(1)},${(19 - (Math.min(pods[sid]?.hz ?? 0, l.top * 1.1) / (l.top * 1.1)) * 18).toFixed(1)}`).join(' ') };
+  });
   return (
-    <Fig no={no} ti={!empty && cur ? (weak ? `${weak} WEAK OR OFF` : 'ALL GOOD') : ''} className="wlink" foot={!empty && cur && <span className="hint">{foot}</span>}>
-      {empty || !cur ? <p className="hint">{empty || 'Waiting for the first second…'}</p>
-        : Object.keys(NAMES).map(Number).map((sid) => {
-          const p = cur[sid], tone = idle(sid) ? 'idle' : toneOf(p);
-          return (
-            <button type="button" key={sid} className={`wl ${tone}${sid === picked ? ' sel' : ''}`} onClick={() => onPick(sid)}>
+    <Fig no="LINKS" ti={empty ? '' : 'LAST 60 S'} className="wlink" foot={!empty && <span className="hint">{foot}</span>}>
+      {empty ? <p className="hint">{empty}</p> : (
+        <>
+          <div className="wlh"><span />{cols.map((c) => (
+            <span key={c.no}>{c.no}<b className={c.weak ? 'warn' : undefined}>{!c.cur ? '·' : c.weak ? `${c.weak} weak or off` : 'all good'}</b></span>
+          ))}</div>
+          {sids.map((sid) => (
+            <button type="button" key={sid} className={`wl${sid === picked ? ' sel' : ''}`} onClick={() => onPick(sid)}>
               <span>{`S${sid} ${NAMES[sid]}`}</span>
-              <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-                <polyline points={hist.map(([t, pods]) => `${X(t).toFixed(1)},${Y(pods[sid]?.hz ?? 0).toFixed(1)}`).join(' ')} />
-              </svg>
-              <b>{tone === 'idle' ? 'no input' : tone === 'off' ? 'off' : `${Math.round(p.hz)} Hz`}{p?.raw > 0 && <small>{` +${Math.round(p.raw)}`}</small>}</b>
+              {cols.map((c) => {
+                const p = c.cur?.[sid], tone = c.tone(sid);
+                return (
+                  <span key={c.no} className={`lk ${tone}`}>
+                    <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><polyline points={c.line(sid)} /></svg>
+                    <b>{!c.cur ? '·' : tone === 'idle' ? 'no input' : tone === 'off' ? 'off' : `${Math.round(p.hz)} Hz`}{p?.raw > 0 && <small>{` +${Math.round(p.raw)}`}</small>}</b>
+                  </span>
+                );
+              })}
             </button>
-          );
-        })}
+          ))}
+        </>
+      )}
     </Fig>
   );
 }
@@ -86,11 +99,11 @@ export default function Sensors({ params }) {
           foot={<span className="hint">Our 13 straps on the skier · click a label to see that sensor</span>}>
           <SuitFigure states={states} entries={entries} why={why} picked={picked} onPick={setPicked} />
           <dl className="suitkey" aria-label="Key">
-            <dt className="live">sending · 20/s</dt><dd>20 readings a second reach this computer. Normal.</dd>
+            <dt className="live">sending · 20/s</dt><dd>Readings a second. Normal</dd>
             <dt className="stale">slow</dt><dd>Fewer than 5 a second</dd>
             <dt className="off">off</dt><dd>None for 2 seconds</dd>
-            <dt className="again">restarted 2×</dt><dd>It lost power or reset, twice. With a ?: some are only likely (the watch lost it for 1.2 to 4 s)</dd>
-            <dt className="sel">blue outline</dt><dd>The one you clicked, shown on the right</dd>
+            <dt className="again">restarted 2×</dt><dd title="Likely: the watch lost it for 1.2 to 4 s">Lost power or reset. A ? means some are only likely</dd>
+            <dt className="sel">blue outline</dt><dd>Shown on the right</dd>
           </dl>
         </Fig>
         <div className="sens-side">
@@ -103,13 +116,13 @@ export default function Sensors({ params }) {
             <Row k="Restarted" tone={on && (sel?.restarts || sel?.likely) ? 'warn' : undefined}>{on && sel ? restartText(sel) ?? 'no' : null}</Row>
             <Row k="Status byte">{on && sel?.online ? `0x${sel.status.toString(16).padStart(2, '0')}` : null}</Row>
           </Fig>
-          <LinkTable no="1 · SENSOR → WATCH" hist={s.podRate} top={60} toneOf={linkTone} picked={picked} onPick={setPicked}
-            foot="Cable, counted by the watch · normal is 60 Hz, or 20 plus about 104 raw while recording"
-            empty={!on ? 'Not known: the watch is not connected to this computer.' : s.podRate.length ? null
-              : isHubOs(s) ? 'No rates from the watch yet. If this stays, its firmware is too old to send them.' : 'This watch firmware does not report it.'} />
-          <LinkTable no="2 · WATCH → COMPUTER" hist={s.bleRate} top={20} toneOf={bleTone} idle={(sid) => heard?.[sid]?.hz === 0} picked={picked} onPick={setPicked}
-            foot="Bluetooth, counted here · normal is 20 Hz · no input: the watch does not hear that sensor"
-            empty={!on && 'The watch is not connected to this computer. Open Connect.'} />
+          <LinkTable picked={picked} onPick={setPicked}
+            legs={[{ no: '1 · Sensor → watch', hist: s.podRate, top: 60, toneOf: linkTone },
+              { no: '2 · Watch → computer', hist: s.bleRate, top: 20, toneOf: bleTone, idle: (sid) => heard?.[sid]?.hz === 0 }]}
+            empty={!on ? 'The watch is not connected to this computer. Open Connect.' : !s.podRate.length && !s.bleRate.length ? 'Waiting for the first second…' : null}
+            foot={<>1: cable, normal is 60 Hz, or 20 plus about 104 raw while recording. 2: Bluetooth, normal is 20 Hz.
+              {!s.podRate.length && <><br />{isHubOs(s) ? 'No rates from the watch yet. If this stays, its firmware is too old to send them.' : 'This watch firmware does not report 1.'}</>}
+              {Object.values(heard ?? {}).some((p) => p.hz === 0) && <><br />No input: the watch does not hear that sensor.</>}</>} />
         </div>
       </div>
     </div>

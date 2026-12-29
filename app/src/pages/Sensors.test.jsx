@@ -45,24 +45,26 @@ describe('Sensors', () => {
     const pods = (o) => Object.fromEntries([...Array(13)].map((_, i) => [i + 1, { hz: 59.9, raw: 0, ...o[i + 1] }]));
     const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
     await act(async () => __setStore(on));
-    expect(screen.getByText('This watch firmware does not report it.')).toBeTruthy();
+    await act(async () => __setStore({ ...on, bleRate: [[1, pods({})]] }));
+    expect(container.querySelector('.wlink').textContent).toContain('This watch firmware does not report 1.');
+    expect(container.querySelector('.wlh').children[1].textContent).toBe('1 · Sensor → watch·');      // not known, so no "all good"
     await act(async () => __setStore({ ...on, podRate: [[1, pods({})], [2, pods({ 2: { hz: 41 }, 3: { hz: 0 }, 4: { hz: 20, raw: 104 } })]] }));
-    const rows = [...container.querySelectorAll('.wl')];
-    expect(rows.slice(0, 4).map((r) => [r.classList[1], r.lastChild.textContent])).toEqual([['ok', '60 Hz'], ['warn', '41 Hz'], ['off', 'off'], ['ok', '20 Hz +104']]);
+    const rows = [...container.querySelectorAll('.wl')], leg1 = (r) => r.querySelector('.lk');
+    expect(rows.slice(0, 4).map((r) => [leg1(r).classList[1], leg1(r).textContent])).toEqual([['ok', '60 Hz'], ['warn', '41 Hz'], ['off', 'off'], ['ok', '20 Hz +104']]);
     expect(rows.length).toBe(13);
-    expect(screen.getByText('2 WEAK OR OFF')).toBeTruthy();
+    expect(screen.getByText('2 weak or off')).toBeTruthy();
   });
 
-  it('two tables: the cable to the watch, then Bluetooth to here; each label names the leg that is broken', async () => {
+  it('one table, a column per leg: the cable to the watch, then Bluetooth to here; each label names the leg that is broken', async () => {
     const pods = (o) => Object.fromEntries([...Array(13)].map((_, i) => [i + 1, { hz: 20, ...o[i + 1] }]));
     const { container } = render(<Sensors params={new URLSearchParams('s=10')} />);
-    const label = (n) => [...container.querySelectorAll('.wlink')][n], cell = (n, sid) => label(n).querySelectorAll('.wl')[sid - 1];
-    await act(async () => __setStore({ ...on, podRate: [[1, pods({ 2: { hz: 0 } })]], bleRate: [[1, pods({ 2: { hz: 0 }, 3: { hz: 0 }, 4: { hz: 9 } })]] }));
-    expect(label(0).querySelector('.no').textContent).toBe('1 · SENSOR → WATCH');
-    expect(label(1).querySelector('.no').textContent).toBe('2 · WATCH → COMPUTER');
+    const head = (n) => container.querySelector('.wlh').children[n + 1].textContent, cell = (n, sid) => container.querySelectorAll('.wl')[sid - 1].querySelectorAll('.lk')[n];
+    await act(async () => __setStore({ ...on, podRate: [[1, Object.fromEntries([...Array(13)].map((_, i) => [i + 1, { hz: i === 1 ? 0 : 60 }]))]], bleRate: [[1, pods({ 2: { hz: 0 }, 3: { hz: 0 }, 4: { hz: 9 } })]] }));
+    expect(container.querySelectorAll('.wl').length).toBe(13);
+    expect(head(0)).toBe('1 · Sensor → watch1 weak or off');
     expect(cell(0, 2).lastChild.textContent).toBe('off');
     expect([2, 3, 4, 5].map((i) => [cell(1, i).classList[1], cell(1, i).lastChild.textContent])).toEqual([['idle', 'no input'], ['off', 'off'], ['warn', '9 Hz'], ['ok', '20 Hz']]);
-    expect(label(1).textContent).toContain('2 WEAK OR OFF');          // the sensor the watch doesn't hear is not Bluetooth's fault
+    expect(head(1)).toBe('2 · Watch → computer2 weak or off');          // the sensor the watch doesn't hear is not Bluetooth's fault
     await act(async () => __setStore({ ...initial(), up: true, state: { connected: false } }));
     expect(container.querySelectorAll('.wl').length).toBe(0);
     expect(screen.getByText('The watch is not connected to this computer. Open Connect.')).toBeTruthy();
